@@ -936,6 +936,7 @@ let calYear = new Date().getFullYear();
 let calMonth = new Date().getMonth();
 let selectedApptDate = new Date().toISOString().split('T')[0];
 let syncInterval = null;
+let lastCloudEtag = ''; // เก็บค่า ETag ล่าสุดเพื่อเช็กก่อนดาวน์โหลดทั้งก้อน (ประหยัด Bandwidth 90%+)
 
 // ==================== UI TOAST & CONFIRM ====================
 function showToast(msg, isError = false) {
@@ -1157,8 +1158,25 @@ async function pullFromCloud(silent = false) {
     return;
   }
   try {
-    const res = await fetch(url);
+    // ใช้ ETag เช็กก่อนว่าข้อมูลบน Cloud เปลี่ยนแปลงหรือไม่ เพื่อประหยัดโควต้า Bandwidth (10GB/เดือน)
+    const headers = {};
+    if (!hasUnsyncedOfflineChanges && lastCloudEtag) {
+      headers['If-None-Match'] = lastCloudEtag;
+    } else {
+      headers['X-Firebase-ETag'] = 'true';
+    }
+
+    const res = await fetch(url, { headers });
+    if (res.status === 304) {
+      // ข้อมูลบน Cloud เหมือนเดิม ไม่ต้องดาวน์โหลดซ้ำ ประหยัดเน็ต 100%
+      updateSyncStatus(true, 'ซิงค์เรียลไทม์ (โหมดประหยัดเน็ต)');
+      return;
+    }
     if (!res.ok) throw new Error('Net err');
+
+    const newEtag = res.headers.get('ETag');
+    if (newEtag) lastCloudEtag = newEtag;
+
     const rawData = await res.json();
     if (rawData) {
       const data = decryptPayload(rawData);
@@ -1227,10 +1245,16 @@ async function pushToCloud(subPath = '', payload = null) {
 
     const putRes = await fetch(url, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Firebase-ETag': 'true'
+      },
       body: JSON.stringify(finalEnvelope)
     });
     if (!putRes.ok) throw new Error('Sync failed');
+
+    const newEtag = putRes.headers.get('ETag');
+    if (newEtag) lastCloudEtag = newEtag;
 
     localStorage.removeItem(pendingKey);
     hasUnsyncedOfflineChanges = false;
