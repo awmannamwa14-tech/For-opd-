@@ -1073,12 +1073,30 @@
 <div id="printSection"></div>
 
 <script>
+// ==================== SAFE STORAGE & ERROR GUARD ====================
+const memStore = {};
+function safeGetLocal(k) {
+  try { return localStorage.getItem(k); } catch (e) { return memStore[k] || null; }
+}
+function safeSetLocal(k, v) {
+  try { localStorage.setItem(k, v); } catch (e) { memStore[k] = v; }
+}
+function safeGetSession(k) {
+  try { return sessionStorage.getItem(k); } catch (e) { return memStore['s_' + k] || null; }
+}
+function safeSetSession(k, v) {
+  try { sessionStorage.setItem(k, v); } catch (e) { memStore['s_' + k] = v; }
+}
+function safeRemoveSession(k) {
+  try { sessionStorage.removeItem(k); } catch (e) { delete memStore['s_' + k]; }
+}
+
 // ==================== GLOBAL STATE & SECURITY ====================
-let DB_URL = localStorage.getItem('rakchai_fb_url') || '';
-let ROOM_PASS = sessionStorage.getItem('rakchai_room_pass') || '';
-let ROOM_KEY = sessionStorage.getItem('rakchai_room_key') || '';
-let CURRENT_ROLE = sessionStorage.getItem('rakchai_role') || '';
-let CURRENT_ROOM_NAME = sessionStorage.getItem('rakchai_room_name') || '';
+let DB_URL = safeGetLocal('rakchai_fb_url') || '';
+let ROOM_PASS = safeGetSession('rakchai_room_pass') || '';
+let ROOM_KEY = safeGetSession('rakchai_room_key') || '';
+let CURRENT_ROLE = safeGetSession('rakchai_role') || '';
+let CURRENT_ROOM_NAME = safeGetSession('rakchai_room_name') || '';
 
 const TODAY_STR = new Date().toISOString().split('T')[0];
 const THAI_MONTHS = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
@@ -1224,19 +1242,23 @@ async function hashPasscode(str) {
 
 function encryptPayload(obj, pass) {
   const jsonStr = JSON.stringify(obj);
-  if (window.CryptoJS && pass) {
-    return {
-      encrypted: true,
-      updatedAt: Date.now(),
-      cipher: CryptoJS.AES.encrypt(jsonStr, pass).toString()
-    };
+  if (typeof CryptoJS !== 'undefined' && CryptoJS.AES && pass) {
+    try {
+      return {
+        encrypted: true,
+        updatedAt: Date.now(),
+        cipher: CryptoJS.AES.encrypt(jsonStr, pass).toString()
+      };
+    } catch (e) {
+      console.warn('CryptoJS fallback:', e);
+    }
   }
   return obj;
 }
 
 function decryptPayload(raw, pass) {
   if (!raw) return null;
-  if (raw.encrypted && raw.cipher && window.CryptoJS && pass) {
+  if (raw.encrypted && raw.cipher && typeof CryptoJS !== 'undefined' && CryptoJS.AES && pass) {
     try {
       const bytes = CryptoJS.AES.decrypt(raw.cipher, pass);
       const decryptedStr = bytes.toString(CryptoJS.enc.Utf8);
@@ -1281,23 +1303,29 @@ function unlockScreen() {
 });
 
 // ==================== INITIALIZATION & SMART OFFLINE SYNC ====================
-window.onload = async () => {
-  document.getElementById('filterQueueDate').value = TODAY_STR;
-  document.getElementById('accFilterDate').value = TODAY_STR;
-  document.getElementById('newApptDate').value = TODAY_STR;
-  document.getElementById('firebaseUrlInput').value = DB_URL;
+window.addEventListener('DOMContentLoaded', async () => {
+  try {
+    ensureDataStructure();
+    document.getElementById('filterQueueDate').value = TODAY_STR;
+    document.getElementById('accFilterDate').value = TODAY_STR;
+    document.getElementById('newApptDate').value = TODAY_STR;
+    document.getElementById('firebaseUrlInput').value = DB_URL;
 
-  if (ROOM_KEY && ROOM_PASS) {
-    document.getElementById('btnLockScreen').classList.remove('hidden');
-    await pullFromCloud();
-    renderRoomSelection();
-    if (CURRENT_ROLE) {
-      enterWorkspace(CURRENT_ROLE, CURRENT_ROOM_NAME);
+    if (ROOM_KEY && ROOM_PASS) {
+      document.getElementById('btnLockScreen').classList.remove('hidden');
+      await pullFromCloud();
+      renderRoomSelection();
+      document.getElementById('roleSelectorArea').classList.remove('hidden');
+      if (CURRENT_ROLE) {
+        enterWorkspace(CURRENT_ROLE, CURRENT_ROOM_NAME);
+      }
+      startAutoSync();
+      resetInactivityTimer();
     }
-    startAutoSync();
-    resetInactivityTimer();
+  } catch (err) {
+    console.error('Init error:', err);
   }
-};
+});
 
 function startAutoSync() {
   if (syncInterval) clearInterval(syncInterval);
@@ -1357,13 +1385,13 @@ async function pullFromCloud(silent = false) {
   const url = getEndpoint();
   const localKey = 'rakchai_enc_v3_' + ROOM_KEY;
   if (!url) {
-    const localRaw = localStorage.getItem(localKey);
+    const localRaw = safeGetLocal(localKey);
     if (localRaw) {
       const dec = decryptPayload(JSON.parse(localRaw), ROOM_PASS);
       clinicData = dec || getInitialDemoData();
     } else {
       clinicData = getInitialDemoData();
-      localStorage.setItem(localKey, JSON.stringify(encryptPayload(clinicData, ROOM_PASS)));
+      safeSetLocal(localKey, JSON.stringify(encryptPayload(clinicData, ROOM_PASS)));
     }
     ensureDataStructure();
     updateSyncStatus(false, 'โหมดในเครื่อง (เข้ารหัส AES-256)');
@@ -1388,7 +1416,7 @@ async function pullFromCloud(silent = false) {
       if (dec) {
         clinicData = dec;
         ensureDataStructure();
-        localStorage.setItem(localKey, JSON.stringify(raw));
+        safeSetLocal(localKey, JSON.stringify(raw));
       } else {
         showToast('รหัสผ่านไม่ตรงกับข้อมูลที่เข้ารหัสไว้ใน Cloud', true);
       }
@@ -1399,7 +1427,7 @@ async function pullFromCloud(silent = false) {
     updateSyncStatus(true, 'ซิงค์ Cloud เรียลไทม์ (AES-256)');
     refreshCurrentScreen();
   } catch (e) {
-    const localRaw = localStorage.getItem(localKey);
+    const localRaw = safeGetLocal(localKey);
     if (localRaw) {
       const dec = decryptPayload(JSON.parse(localRaw), ROOM_PASS);
       if (dec) clinicData = dec;
@@ -1413,7 +1441,7 @@ async function pushToCloud() {
   ensureDataStructure();
   const localKey = 'rakchai_enc_v3_' + ROOM_KEY;
   const encryptedObj = encryptPayload(clinicData, ROOM_PASS);
-  localStorage.setItem(localKey, JSON.stringify(encryptedObj));
+  safeSetLocal(localKey, JSON.stringify(encryptedObj));
 
   const url = getEndpoint();
   if (!url) return;
@@ -1447,8 +1475,8 @@ async function unlockClinic() {
   if (!pass) return showToast('กรุณากรอกรหัสผ่านห้องคลินิกก่อนเข้าใช้งานครับ', true);
   ROOM_PASS = pass;
   ROOM_KEY = await hashPasscode(pass);
-  sessionStorage.setItem('rakchai_room_pass', ROOM_PASS);
-  sessionStorage.setItem('rakchai_room_key', ROOM_KEY);
+  safeSetSession('rakchai_room_pass', ROOM_PASS);
+  safeSetSession('rakchai_room_key', ROOM_KEY);
 
   document.getElementById('btnLockScreen').classList.remove('hidden');
   await pullFromCloud();
@@ -1465,6 +1493,7 @@ async function quickDemoLogin() {
 }
 
 function renderRoomSelection() {
+  ensureDataStructure();
   const grid = document.getElementById('roomListGrid');
   let html = `
     <div class="room-card" onclick="enterWorkspace('counter', 'เคาน์เตอร์หน้าคลินิก')" style="border-color:var(--primary); background:#fffaf5;">
@@ -1539,6 +1568,10 @@ async function saveNewDoctorPin() {
 }
 
 async function addNewDoctorRoom() {
+  if (!ROOM_KEY) {
+    await unlockClinic();
+  }
+  ensureDataStructure();
   const name = document.getElementById('newRoomName').value.trim();
   if (!name) return showToast('กรุณาระบุชื่อห้องตรวจและชื่อแพทย์ครับ', true);
   const id = 'room_' + Date.now();
@@ -1546,14 +1579,15 @@ async function addNewDoctorRoom() {
   document.getElementById('newRoomName').value = '';
   await pushToCloud();
   renderRoomSelection();
+  document.getElementById('roleSelectorArea').classList.remove('hidden');
   showToast(`เพิ่ม "${name}" เรียบร้อยแล้ว (รหัสเริ่มต้น: DOC1234)`);
 }
 
 function enterWorkspace(role, roomName) {
   CURRENT_ROLE = role;
   CURRENT_ROOM_NAME = roomName;
-  sessionStorage.setItem('rakchai_role', role);
-  sessionStorage.setItem('rakchai_room_name', roomName);
+  safeSetSession('rakchai_role', role);
+  safeSetSession('rakchai_room_name', roomName);
 
   document.getElementById('gateView').classList.add('hidden');
   document.getElementById('btnSwitchRole').classList.remove('hidden');
@@ -1571,8 +1605,8 @@ function enterWorkspace(role, roomName) {
 }
 
 function logoutRoom() {
-  sessionStorage.removeItem('rakchai_role');
-  sessionStorage.removeItem('rakchai_room_name');
+  safeRemoveSession('rakchai_role');
+  safeRemoveSession('rakchai_room_name');
   CURRENT_ROLE = '';
   activeVisitId = null;
   billingVisitId = null;
@@ -2917,7 +2951,7 @@ function closeSetupModal() { document.getElementById('setupModal').classList.add
 
 async function saveFirebaseConfig() {
   DB_URL = document.getElementById('firebaseUrlInput').value.trim();
-  localStorage.setItem('rakchai_fb_url', DB_URL);
+  safeSetLocal('rakchai_fb_url', DB_URL);
   lastCloudEtag = '';
   closeSetupModal();
   if (ROOM_KEY) await pullFromCloud();
