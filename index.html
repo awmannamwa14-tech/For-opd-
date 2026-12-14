@@ -966,9 +966,12 @@
       <label>Firebase Realtime Database URL *</label>
       <input type="text" id="firebaseUrlInput" placeholder="https://xxxxx-default-rtdb.asia-southeast1.firebasedatabase.app">
     </div>
-    <div style="display:flex; gap:10px; justify-content:flex-end;">
-      <button class="btn btn-outline" onclick="closeSetupModal()">ปิด</button>
-      <button class="btn btn-primary" onclick="saveFirebaseConfig()">บันทึกและเชื่อมต่อ</button>
+    <div style="display:flex; gap:10px; justify-content:space-between; flex-wrap:wrap; align-items:center;">
+      <button class="btn btn-sm btn-warn" onclick="forceOverwriteCloud()">🔄 ซิงค์ข้อมูลเครื่องนี้ทับ Cloud (แก้ข้อมูลค้าง)</button>
+      <div style="display:flex; gap:10px;">
+        <button class="btn btn-outline" onclick="closeSetupModal()">ปิด</button>
+        <button class="btn btn-primary" onclick="saveFirebaseConfig()">บันทึกและเชื่อมต่อ</button>
+      </div>
     </div>
   </div>
 </div>
@@ -1418,7 +1421,11 @@ async function pullFromCloud(silent = false) {
         ensureDataStructure();
         safeSetLocal(localKey, JSON.stringify(raw));
       } else {
-        showToast('รหัสผ่านไม่ตรงกับข้อมูลที่เข้ารหัสไว้ใน Cloud', true);
+        if (!silent) {
+          showToast('ข้อมูลใน Cloud เข้ารหัสคนละชุด (กด ⚙️ ตั้งค่า Cloud -> ซิงค์ข้อมูลเครื่องนี้ทับ Cloud เพื่อเริ่มใหม่)', true);
+        }
+        updateSyncStatus(false, 'รหัส Cloud ไม่ตรงกัน (กด ⚙️ เพื่อซิงค์ทับ)');
+        return;
       }
     } else {
       ensureDataStructure();
@@ -2956,6 +2963,21 @@ async function saveFirebaseConfig() {
   closeSetupModal();
   if (ROOM_KEY) await pullFromCloud();
   showToast('บันทึกการตั้งค่า Cloud เรียบร้อยแล้ว');
+}
+
+async function forceOverwriteCloud() {
+  DB_URL = document.getElementById('firebaseUrlInput').value.trim();
+  safeSetLocal('rakchai_fb_url', DB_URL);
+  lastCloudEtag = '';
+  if (!ROOM_KEY) {
+    showToast('กรุณาเข้าสู่ระบบด้วยรหัสผ่านคลินิกก่อนครับ', true);
+    return;
+  }
+  ensureDataStructure();
+  await pushToCloud();
+  closeSetupModal();
+  refreshCurrentScreen();
+  showToast('✅ อัปเดตข้อมูลชุดใหม่ขึ้น Cloud เรียบร้อยแล้ว!');
 }
 
 function escapeHtml(str) {
