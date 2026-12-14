@@ -1,0 +1,2941 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>คลินิกสูตินรีเวชแพทย์รักชาย - ระบบ OPD ห้องตรวจ คิดเงิน & นัดหมาย</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+<style>
+  :root {
+    --bg: #fdfbf7;
+    --card: #ffffff;
+    --primary: #8c5a3c;
+    --primary-dark: #6d442b;
+    --primary-light: #f3eae2;
+    --accent: #2e7d32;
+    --accent-light: #e8f5e9;
+    --blue: #1565c0;
+    --blue-light: #e3f2fd;
+    --danger: #c62828;
+    --danger-light: #ffebee;
+    --warn: #ef6c00;
+    --warn-light: #fff3e0;
+    --text: #2c241e;
+    --muted: #6e6259;
+    --border: #e5dcd3;
+    --shadow: 0 4px 12px rgba(44, 36, 30, 0.08);
+  }
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Sarabun", "Prompt", "Segoe UI", sans-serif; }
+  body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-size: 15.5px; line-height: 1.5; }
+
+  /* Header */
+  header {
+    background: var(--primary);
+    color: #fff;
+    padding: 12px 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  }
+  header h1 { margin: 0; font-size: 1.15rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .status-badge {
+    font-size: 0.82rem;
+    padding: 4px 12px;
+    border-radius: 20px;
+    background: rgba(255,255,255,0.2);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #ffd54f; display: inline-block; }
+  .dot.online { background: #69f0ae; }
+
+  .container { max-width: 1240px; margin: 0 auto; padding: 14px; }
+
+  /* Cards */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+    margin-bottom: 16px;
+    box-shadow: var(--shadow);
+  }
+  .card-title {
+    margin: 0 0 12px 0;
+    font-size: 1.12rem;
+    font-weight: 700;
+    color: var(--primary-dark);
+    border-bottom: 2px solid var(--primary-light);
+    padding-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  /* Grid & Forms */
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .form-group { margin-bottom: 11px; }
+  label { display: block; font-weight: 600; margin-bottom: 4px; font-size: 0.92rem; color: var(--text); }
+  input, select, textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    font-size: 0.98rem;
+    background: #fff;
+    color: var(--text);
+    transition: border-color 0.2s;
+  }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); }
+  textarea { resize: vertical; min-height: 80px; }
+
+  /* Buttons */
+  .btn {
+    border: none;
+    border-radius: 10px;
+    padding: 10px 16px;
+    font-size: 0.96rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: opacity 0.15s, transform 0.1s;
+    min-height: 42px;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover { background: var(--primary-dark); }
+  .btn-success { background: var(--accent); color: #fff; }
+  .btn-blue { background: var(--blue); color: #fff; }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-warn { background: var(--warn); color: #fff; }
+  .btn-outline { background: #fff; color: var(--primary); border: 1.5px solid var(--primary); }
+  .btn-outline:hover { background: var(--primary-light); }
+  .btn-sm { padding: 6px 11px; font-size: 0.86rem; border-radius: 8px; min-height: 34px; }
+  .btn-block { width: 100%; }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 7px; margin-bottom: 16px; flex-wrap: wrap; }
+  .tab-btn {
+    flex: 1;
+    min-width: 150px;
+    padding: 11px 10px;
+    border: 1.5px solid var(--border);
+    background: #fff;
+    border-radius: 12px;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--muted);
+    cursor: pointer;
+    text-align: center;
+  }
+  .tab-btn.active {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+  }
+
+  /* Alerts & Badges */
+  .allergy-alert {
+    background: var(--danger-light);
+    border: 2px solid var(--danger);
+    color: var(--danger);
+    padding: 12px 14px;
+    border-radius: 12px;
+    font-weight: 700;
+    margin-bottom: 12px;
+    font-size: 1.05rem;
+  }
+  .no-allergy {
+    background: var(--accent-light);
+    border: 1.5px solid var(--accent);
+    color: var(--accent);
+    padding: 9px 12px;
+    border-radius: 10px;
+    font-weight: 600;
+    margin-bottom: 12px;
+  }
+  .badge {
+    padding: 3px 9px;
+    border-radius: 8px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    display: inline-block;
+  }
+  .badge-wait { background: var(--warn-light); color: var(--warn); }
+  .badge-done { background: var(--blue-light); color: var(--blue); }
+  .badge-paid { background: var(--accent-light); color: var(--accent); }
+  .badge-allergy { background: var(--danger); color: #fff; }
+  .badge-low { background: var(--danger-light); color: var(--danger); border: 1px solid var(--danger); }
+
+  /* Queue & Table */
+  .queue-item {
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 12px;
+    background: #fff;
+  }
+  .queue-item.waiting { border-left: 6px solid var(--warn); }
+  .queue-item.done { border-left: 6px solid var(--blue); background: #f8fbff; }
+  .queue-item.paid { border-left: 6px solid var(--accent); background: #f9fdf9; }
+
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+  th, td { padding: 10px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+  th { background: var(--primary-light); color: var(--primary-dark); font-weight: 700; }
+
+  /* Calendar Grid */
+  .cal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+  .cal-day-name { text-align: center; font-weight: 700; font-size: 0.82rem; color: var(--muted); padding: 4px 0; }
+  .cal-cell {
+    min-height: 64px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 5px;
+    cursor: pointer;
+    background: #fff;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    transition: all 0.15s;
+  }
+  .cal-cell:hover { border-color: var(--primary); }
+  .cal-cell.empty { background: #f7f4f0; cursor: default; border-color: transparent; }
+  .cal-cell.has-appt { background: #e8f5e9; border: 1.5px solid #2e7d32; }
+  .cal-cell.selected { outline: 2.5px solid var(--primary); background: #fff8e1; }
+  .cal-cell.today .cal-num { background: var(--primary); color: #fff; border-radius: 50%; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; }
+  .cal-num { font-weight: 700; font-size: 0.88rem; }
+  .cal-dot-count { font-size: 0.75rem; font-weight: 700; color: #1b5e20; background: #c8e6c9; padding: 1px 5px; border-radius: 6px; text-align: center; }
+
+  /* Room Cards */
+  .room-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 12px; }
+  .room-card {
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    text-align: center;
+    cursor: pointer;
+    background: #fff;
+    transition: all 0.2s;
+  }
+  .room-card:hover { border-color: var(--primary); background: var(--primary-light); transform: translateY(-2px); }
+
+  /* Monthly Bar Chart */
+  .chart-box {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    height: 220px;
+    padding: 24px 10px 8px 10px;
+    border-bottom: 2px solid var(--border);
+    overflow-x: auto;
+    background: #fcfaf7;
+    border-radius: 10px;
+  }
+  .chart-col {
+    flex: 1;
+    min-width: 54px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    height: 100%;
+    justify-content: flex-end;
+  }
+  .chart-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    height: 165px;
+    width: 100%;
+    justify-content: center;
+  }
+  .bar-rev { width: 12px; background: var(--blue); border-radius: 4px 4px 0 0; transition: height 0.3s; }
+  .bar-cost { width: 12px; background: var(--warn); border-radius: 4px 4px 0 0; transition: height 0.3s; }
+  .bar-profit { width: 12px; background: var(--accent); border-radius: 4px 4px 0 0; transition: height 0.3s; }
+
+  /* Toast & Modal */
+  #toastBox { position: fixed; bottom: 20px; right: 20px; z-index: 2500; display: flex; flex-direction: column; gap: 8px; max-width: 90vw; }
+  .toast {
+    background: #2c241e;
+    color: #fff;
+    padding: 12px 16px;
+    border-radius: 12px;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+    font-weight: 600;
+    border-left: 5px solid #69f0ae;
+    animation: slideIn 0.25s ease;
+  }
+  .toast.error { border-left-color: #ff5252; }
+  @keyframes slideIn { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.58);
+    z-index: 1500;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+  }
+
+  /* Auto-Lock Screen Overlay */
+  #autoLockOverlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(44, 36, 30, 0.96);
+    backdrop-filter: blur(8px);
+    z-index: 3000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+
+  /* Print Area (58mm Thermal Printer) */
+  @media print {
+    body * { visibility: hidden; }
+    #printSection, #printSection * { visibility: visible; }
+    #printSection {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 58mm;
+      padding: 2mm;
+      font-size: 13px;
+      color: #000;
+      background: #fff;
+    }
+    .sticker-label {
+      page-break-after: always;
+      padding-bottom: 4mm;
+      border-bottom: 1px dashed #999;
+      margin-bottom: 4mm;
+    }
+    .sticker-label:last-child { page-break-after: auto; border-bottom: none; }
+  }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🏥 คลินิกสูตินรีเวชแพทย์รักชาย</h1>
+  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+    <span class="status-badge"><span id="syncDot" class="dot"></span> <span id="syncText">โหมดในเครื่อง (AES-256)</span></span>
+    <button id="btnLockScreen" class="btn btn-sm btn-outline hidden" onclick="lockScreenNow()" style="background:rgba(255,255,255,0.18); color:#fff; border-color:#fff;">🔒 ล็อกหน้าจอ</button>
+    <button id="btnSwitchRole" class="btn btn-sm btn-outline hidden" onclick="logoutRoom()" style="background:#fff; color:var(--primary);">🔄 สลับ เคาน์เตอร์ ↔ ห้องตรวจ</button>
+    <button class="btn btn-sm btn-outline" onclick="openSetupModal()" style="background:rgba(255,255,255,0.18); color:#fff; border-color:#fff;">⚙️ ตั้งค่า Cloud</button>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- 1. LOGIN / ROOM GATE -->
+  <div id="gateView" class="card" style="max-width: 720px; margin: 24px auto;">
+    <h2 class="card-title">🔐 เข้าสู่ระบบคลินิก (เข้ารหัส AES-256 + ล็อกรหัสห้องตรวจ)</h2>
+    <p style="color:var(--muted); margin-top:0;">ข้อมูลคนไข้ ประวัติการรักษา และบัญชีทั้งหมดจะถูกเข้ารหัสด้วย <b>AES-256</b> ก่อนบันทึกและส่งขึ้น Cloud เพื่อความปลอดภัยตามมาตรฐาน PDPA</p>
+
+    <div class="form-group">
+      <label>รหัสผ่านห้องคลินิก (Clinic Room Passcode) *</label>
+      <input type="password" id="clinicPasscode" placeholder="กรอกรหัสผ่านคลินิก เช่น Rakchai2026" value="Rakchai2026">
+      <small style="color:var(--muted);">* คอมพิวเตอร์เคาน์เตอร์ และ iPad ห้องตรวจ ต้องใช้รหัสเดียวกันเพื่อถอดรหัสและซิงค์ข้อมูล</small>
+    </div>
+
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+      <button class="btn btn-primary" style="flex:1;" onclick="unlockClinic()">🔓 เข้าสู่ระบบด้วยรหัสผ่าน</button>
+      <button class="btn btn-success" style="flex:1;" onclick="quickDemoLogin()">⚡ เข้าใช้งานทันที (รหัส: Rakchai2026)</button>
+    </div>
+
+    <div id="roleSelectorArea" class="hidden" style="margin-top:20px; border-top:1px solid var(--border); padding-top:16px;">
+      <h3 style="margin:0 0 6px 0; font-size:1.1rem; color:var(--primary-dark);">เลือกจุดปฏิบัติงานของเครื่องนี้:</h3>
+      <div class="room-grid" id="roomListGrid"></div>
+
+      <div style="margin-top:18px; background:var(--primary-light); padding:14px; border-radius:12px;">
+        <label style="margin-bottom:8px;">➕ เพิ่มห้องตรวจใหม่ (ระบุชื่อห้อง / ชื่อแพทย์)</label>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <input type="text" id="newRoomName" placeholder="เช่น ห้องตรวจ 2 - พญ.สมหญิง" style="flex:1; min-width:200px;">
+          <button class="btn btn-primary" onclick="addNewDoctorRoom()">เพิ่มห้องตรวจ</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. COUNTER VIEW (OPD FRONT DESK + BILLING + APPOINTMENTS + INVENTORY + ACCOUNTING) -->
+  <div id="counterView" class="hidden">
+    <div class="tabs">
+      <button class="tab-btn active" id="tabOpdBtn" onclick="switchCounterTab('opd')">📋 1. OPD & ส่งห้องตรวจ</button>
+      <button class="tab-btn" id="tabQueueBtn" onclick="switchCounterTab('queue')">💰 2. คิวตรวจ / คิดเงิน (<span id="doneCountBadge">0</span>)</button>
+      <button class="tab-btn" id="tabApptBtn" onclick="switchCounterTab('appt')">📅 3. ตารางนัดหมาย</button>
+      <button class="tab-btn" id="tabStockBtn" onclick="switchCounterTab('stock')">💊 4. คลังยา & ค่าบริการ</button>
+      <button class="tab-btn" id="tabAccBtn" onclick="switchCounterTab('acc')">🔒 5. บัญชี / Excel / ล้างข้อมูล</button>
+    </div>
+
+    <!-- TAB 1: OPD CARD -->
+    <div id="counterTabOpd">
+      <div class="card">
+        <div class="card-title">
+          <span>🔍 ค้นหาประวัติคนไข้เก่า หรือ ลงทะเบียนใหม่</span>
+          <button class="btn btn-sm btn-outline" onclick="clearOpdForm()">+ ล้างฟอร์ม (คนไข้ใหม่)</button>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <input type="text" id="searchPatientInput" placeholder="พิมพ์ชื่อ, นามสกุล, เบอร์โทร หรือ HN เพื่อค้นหา..." oninput="renderPatientSearch()">
+          <div id="patientSearchResults" style="margin-top:8px;"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">📝 ข้อมูล OPD Card คนไข้</h3>
+        <input type="hidden" id="opdId">
+        <div class="grid-3">
+          <div class="form-group">
+            <label>รหัสคนไข้ (HN)</label>
+            <input type="text" id="opdHn" placeholder="สร้างอัตโนมัติ หรือกรอกเอง">
+          </div>
+          <div class="form-group">
+            <label>ชื่อ - นามสกุล *</label>
+            <input type="text" id="opdName" placeholder="ระบุชื่อ-นามสกุลคนไข้">
+          </div>
+          <div class="form-group">
+            <label>เบอร์โทรศัพท์ *</label>
+            <input type="tel" id="opdPhone" placeholder="08X-XXX-XXXX">
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="form-group">
+            <label>วันเกิด / อายุ (ปี)</label>
+            <input type="text" id="opdAge" placeholder="เช่น 32 ปี หรือ 15/04/2537">
+          </div>
+          <div class="form-group">
+            <label>เลขบัตรประชาชน (ถ้ามี)</label>
+            <input type="text" id="opdCid" placeholder="13 หลัก">
+          </div>
+          <div class="form-group">
+            <label>โรคประจำตัว</label>
+            <input type="text" id="opdDisease" placeholder="เช่น ความดัน, เบาหวาน, ไม่มี">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>ที่อยู่</label>
+          <input type="text" id="opdAddress" placeholder="บ้านเลขที่ ตำบล อำเภอ จังหวัด">
+        </div>
+
+        <div class="form-group">
+          <label style="color:var(--danger);">⚠️ ประวัติการแพ้ยา / แพ้อาหาร (สำคัญมาก)</label>
+          <input type="text" id="opdAllergy" placeholder="ระบุชื่อยาที่แพ้ หรือพิมพ์ 'ไม่แพ้ยา'" style="border-color:var(--danger); background:#fffafa;">
+        </div>
+
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:10px;">
+          <button class="btn btn-outline" onclick="saveOpdOnly()">💾 บันทึกเฉพาะข้อมูล OPD</button>
+        </div>
+      </div>
+
+      <div class="card" style="border: 2px solid var(--primary);">
+        <h3 class="card-title">🚀 ส่งคิวเข้าห้องตรวจ (ซิงค์ไป iPad หมอทันที)</h3>
+        <div class="grid-3">
+          <div class="form-group">
+            <label>ความดัน (BP) / ชีพจร</label>
+            <input type="text" id="visitBp" placeholder="เช่น 120/80 mmHg">
+          </div>
+          <div class="form-group">
+            <label>น้ำหนัก (kg) / ส่วนสูง (cm)</label>
+            <input type="text" id="visitWeight" placeholder="เช่น 55 kg">
+          </div>
+          <div class="form-group">
+            <label>ส่งเข้าห้องตรวจ / แพทย์ *</label>
+            <select id="targetDoctorRoom"></select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>อาการเบื้องต้น / สาเหตุที่มาตรวจ (Chief Complaint)</label>
+          <input type="text" id="visitSymptom" placeholder="เช่น ตรวจครรภ์ตามนัด, ปวดท้องน้อย, ตรวจภายในประจำปี">
+        </div>
+        <button class="btn btn-primary btn-block" onclick="sendToDoctorRoom()">📤 บันทึก OPD และส่งเข้าห้องตรวจทันที</button>
+      </div>
+    </div>
+
+    <!-- TAB 2: QUEUE & BILLING -->
+    <div id="counterTabQueue" class="hidden">
+      <!-- Billing Panel -->
+      <div id="billingPanel" class="card hidden" style="border:2px solid var(--accent); background:#f9fdf9;">
+        <div class="card-title">
+          <span style="color:var(--accent);">💰 คิดเงิน & ออกใบเสร็จ: <span id="billPatientTitle">-</span></span>
+          <button class="btn btn-sm btn-outline" onclick="closeBillingPanel()">ปิดหน้าคิดเงิน</button>
+        </div>
+
+        <div id="billDoctorNoteSummary" style="background:#fff; padding:10px 12px; border-radius:10px; border:1px solid #c8e6c9; margin-bottom:12px; font-size:0.93rem;"></div>
+
+        <div style="margin-bottom:10px; display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+          <span style="font-weight:700; font-size:0.9rem;">➕ เพิ่มค่าบริการมาตรฐาน:</span>
+          <div id="standardFeeButtons" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+        </div>
+
+        <div class="table-wrap" style="background:#fff; border-radius:10px; border:1px solid var(--border); margin-bottom:12px;">
+          <table>
+            <thead>
+              <tr>
+                <th>รายการ (ค่าบริการ / ยา)</th>
+                <th style="width:80px;">จำนวน</th>
+                <th style="width:110px;">ราคา/หน่วย</th>
+                <th style="width:100px;">รวม (บาท)</th>
+                <th style="width:120px;">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody id="billingItemsTbody"></tbody>
+          </table>
+        </div>
+
+        <div class="grid-4" style="align-items:end; background:#fff; padding:12px; border-radius:10px; border:1px solid var(--border); margin-bottom:12px;">
+          <div class="form-group" style="margin:0;">
+            <label>เพิ่มยาจากคลัง</label>
+            <select id="billAddMedSelect"></select>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label>จำนวน</label>
+            <input type="number" id="billAddMedQty" value="1" min="1">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label>หรือรายการอื่นๆ</label>
+            <input type="text" id="billCustomName" placeholder="เช่น ค่าทำแผล / อัลตราซาวด์">
+          </div>
+          <div style="display:flex; gap:6px;">
+            <input type="number" id="billCustomPrice" placeholder="ราคา" style="width:90px;">
+            <button class="btn btn-primary btn-sm" onclick="addBillingItemManual()">+ เพิ่ม</button>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="form-group">
+            <label>ส่วนลดท้ายบิล (บาท)</label>
+            <input type="number" id="billDiscount" value="0" min="0" oninput="recalcBillTotal()">
+          </div>
+          <div class="form-group">
+            <label>ช่องทางชำระเงิน</label>
+            <select id="billPayMethod">
+              <option value="เงินสด">เงินสด</option>
+              <option value="โอนเงิน / QR PromptPay">โอนเงิน / QR PromptPay</option>
+              <option value="บัตรเครดิต/เดบิต">บัตรเครดิต/เดบิต</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>หมายเหตุท้ายบิล</label>
+            <input type="text" id="billNote" placeholder="เช่น นัดติดตามอาการ, ชำระครบ">
+          </div>
+        </div>
+
+        <div style="background:#fffaf5; border:1px solid var(--border); padding:10px 14px; border-radius:10px; margin-bottom:12px;">
+          <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:700; color:var(--primary-dark); margin:0;">
+            <input type="checkbox" id="billShowItemPrices" style="width:19px; height:19px; accent-color:var(--primary);">
+            <span>แสดงราคาย่อยของยา/ค่าบริการแต่ละรายการในใบเสร็จ (ถ้าไม่ติ๊ก จะแสดงเฉพาะชื่อรายการและยอดรวมสุทธิ)</span>
+          </label>
+        </div>
+
+        <div style="background:#fff; border:1.5px solid var(--accent); padding:12px 16px; border-radius:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div>
+            <div style="font-size:0.9rem; color:var(--muted);">ยอดรวมก่อนลด: <span id="billSubTotal">0</span> บาท</div>
+            <div style="font-size:1.35rem; font-weight:800; color:var(--accent);">ยอดชำระสุทธิ: <span id="billNetTotal">0</span> บาท</div>
+          </div>
+          <button class="btn btn-success" style="font-size:1.05rem; padding:12px 22px;" onclick="finalizeBill()">✅ บันทึกบิล & ตัดสต๊อกยา</button>
+        </div>
+      </div>
+
+      <!-- Queue List -->
+      <div class="card">
+        <div class="card-title">
+          <span>📋 คิวตรวจและสถานะการชำระเงิน</span>
+          <input type="date" id="filterQueueDate" style="width:auto; padding:6px 10px;" onchange="renderCounterQueue()">
+        </div>
+        <div id="counterQueueList"></div>
+      </div>
+    </div>
+
+    <!-- TAB 3: APPOINTMENTS CALENDAR -->
+    <div id="counterTabAppt" class="hidden">
+      <div class="grid-2" style="align-items:start;">
+        <div class="card">
+          <div class="cal-header">
+            <button class="btn btn-sm btn-outline" onclick="changeCalMonth(-1)">◀ เดือนก่อน</button>
+            <strong id="counterCalMonthTitle" style="font-size:1.1rem; color:var(--primary-dark);">-</strong>
+            <button class="btn btn-sm btn-outline" onclick="changeCalMonth(1)">เดือนถัดไป ▶</button>
+          </div>
+          <div class="form-group">
+            <select id="counterApptRoomFilter" onchange="renderCounterCalendar()">
+              <option value="ALL">แสดงนัดหมายทุกห้องตรวจ / แพทย์ทุกท่าน</option>
+            </select>
+          </div>
+          <div class="cal-grid" id="counterCalGrid"></div>
+          <div style="margin-top:8px; font-size:0.85rem; color:var(--muted);">* ช่องสีเขียวคือวันที่มีคนไข้นัดหมาย แตะวันที่เพื่อดูรายชื่อ</div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">📅 นัดหมายวันที่ <span id="selectedApptDateLabel">-</span></h3>
+          <div id="counterApptDayList" style="margin-bottom:16px;"></div>
+
+          <div style="background:var(--primary-light); padding:14px; border-radius:12px;">
+            <h4 style="margin:0 0 10px 0; color:var(--primary-dark);">➕ ลงนัดหมายใหม่</h4>
+            <div class="grid-2">
+              <div class="form-group">
+                <label>วันที่นัด *</label>
+                <input type="date" id="newApptDate">
+              </div>
+              <div class="form-group">
+                <label>เวลานัด</label>
+                <input type="time" id="newApptTime" value="09:00">
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="form-group">
+                <label>ชื่อคนไข้ / HN *</label>
+                <input type="text" id="newApptPatient" placeholder="พิมพ์ชื่อคนไข้">
+              </div>
+              <div class="form-group">
+                <label>เบอร์โทรติดต่อ</label>
+                <input type="tel" id="newApptPhone" placeholder="08X-XXX-XXXX">
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="form-group">
+                <label>แพทย์ / ห้องตรวจที่นัด *</label>
+                <select id="newApptRoom"></select>
+              </div>
+              <div class="form-group">
+                <label>สาเหตุการนัด</label>
+                <input type="text" id="newApptReason" placeholder="เช่น ตรวจครรภ์, ฟังผลแล็บ">
+              </div>
+            </div>
+            <button class="btn btn-primary btn-block" onclick="addCounterAppointment()">💾 บันทึกนัดหมาย</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: MEDICINE STOCK & STANDARD FEES -->
+    <div id="counterTabStock" class="hidden">
+      <div class="card">
+        <h3 class="card-title">💊 คลังยาและเวชภัณฑ์ (ตัดสต๊อกอัตโนมัติเมื่อคิดเงิน)</h3>
+        <div class="grid-4" style="background:var(--primary-light); padding:12px; border-radius:12px; margin-bottom:14px; align-items:end;">
+          <div class="form-group" style="margin:0;">
+            <label>ชื่อยา / เวชภัณฑ์ *</label>
+            <input type="text" id="medNameInput" placeholder="เช่น Folic Acid 5mg">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label>วิธีรับประทาน / ฉลากยา</label>
+            <input type="text" id="medUsageInput" placeholder="เช่น ทานครั้งละ 1 เม็ด วันละ 1 ครั้ง หลังอาหารเช้า">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label>ราคาขาย/หน่วย (บาท) *</label>
+            <input type="number" id="medPriceInput" placeholder="เช่น 5" min="0">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label>ต้นทุน/หน่วย (บาท)</label>
+            <input type="number" id="medCostInput" placeholder="เฉพาะเจ้าของเห็นในบัญชี" min="0">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label>จำนวนคงเหลือ *</label>
+            <input type="number" id="medStockInput" placeholder="เช่น 500" min="0">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label>หน่วยนับ</label>
+            <input type="text" id="medUnitInput" placeholder="เม็ด / แผง / กล่อง" value="เม็ด">
+          </div>
+          <div style="grid-column: span 2;">
+            <button class="btn btn-primary btn-block" onclick="saveMedicineItem()">➕ เพิ่ม / อัปเดตรายการยา</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ชื่อยา</th>
+                <th>วิธีใช้ (พิมพ์บนสติกเกอร์ซองยา)</th>
+                <th>ราคาขาย</th>
+                <th>คงเหลือ</th>
+                <th>จัดการ</th>
+              </tr>
+            </thead>
+            <tbody id="medicineStockTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">🩺 รายการค่าบริการมาตรฐานคลินิก (กดเพิ่มตอนคิดเงินได้ทันที)</h3>
+        <div class="grid-3" style="align-items:end; margin-bottom:12px;">
+          <div class="form-group" style="margin:0;">
+            <label>ชื่อค่าบริการ</label>
+            <input type="text" id="stdFeeName" placeholder="เช่น ค่าตรวจแพทย์ / ค่าอัลตราซาวด์">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label>ราคา (บาท)</label>
+            <input type="number" id="stdFeePrice" placeholder="เช่น 300">
+          </div>
+          <button class="btn btn-primary" onclick="addStandardFee()">➕ เพิ่มค่าบริการมาตรฐาน</button>
+        </div>
+        <div id="standardFeesList" style="display:flex; gap:8px; flex-wrap:wrap;"></div>
+      </div>
+    </div>
+
+    <!-- TAB 5: ACCOUNTING (OWNER PIN PROTECTED), EXCEL & BACKUP -->
+    <div id="counterTabAcc" class="hidden">
+
+      <!-- OWNER PIN LOCK GATE FOR FINANCIAL SUMMARY & PROFIT -->
+      <div id="ownerLockGate" class="card" style="border:2px solid var(--primary); background:#fffaf5; max-width:560px; margin:0 auto 18px auto; text-align:center;">
+        <div style="font-size:2.4rem;">🔐</div>
+        <h3 style="margin:6px 0; color:var(--primary-dark);">ส่วนสรุปรายรับ - ต้นทุน - กำไรสุทธิ (เฉพาะเจ้าของคลินิก)</h3>
+        <p style="font-size:0.92rem; color:var(--muted); margin-top:0;">กรุณากรอกรหัสผ่านเจ้าของคลินิก (Owner PIN) เพื่อเข้าดูยอดรายรับ ต้นทุนยา กำไรสุทธิ และกราฟรายเดือน</p>
+        <div style="display:flex; gap:8px; max-width:360px; margin:12px auto;">
+          <input type="password" id="ownerPinInput" placeholder="กรอกรหัสผ่านเจ้าของคลินิก">
+          <button class="btn btn-primary" onclick="unlockOwnerSection()">ปลดล็อก</button>
+        </div>
+        <small style="color:var(--muted);">* รหัสเริ่มต้นครั้งแรก: <b>OWNER888</b> (สามารถเปลี่ยนรหัสส่วนตัวได้หลังปลดล็อก)</small>
+      </div>
+
+      <!-- OWNER UNLOCKED FINANCIAL DASHBOARD -->
+      <div id="ownerFinancialSection" class="hidden">
+        <div class="card" style="border:2px solid var(--accent);">
+          <div class="card-title">
+            <span>📊 สรุปรายรับ - ต้นทุน - กำไรสุทธิ (โหมดเจ้าของคลินิก)</span>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button class="btn btn-sm btn-outline" onclick="openChangeOwnerPinModal()">🔑 เปลี่ยนรหัสเจ้าของ</button>
+              <button class="btn btn-sm btn-danger" onclick="lockOwnerSection()">🔒 ล็อกยอดกำไรทันที</button>
+            </div>
+          </div>
+
+          <div class="grid-3" style="margin-bottom:14px;">
+            <div style="background:var(--blue-light); padding:14px; border-radius:12px; border:1px solid #90caf9;">
+              <div style="font-size:0.88rem; color:var(--blue); font-weight:700;">รายรับวันนี้ (<span id="accTodayDate">-</span>)</div>
+              <div style="font-size:1.45rem; font-weight:800; color:var(--blue);"><span id="accTodayRev">0</span> บาท</div>
+              <div style="font-size:0.85rem; color:var(--muted);">ต้นทุนยา: <span id="accTodayCost">0</span> บ. | <b style="color:var(--accent);">กำไร: <span id="accTodayProfit">0</span> บ.</b></div>
+            </div>
+            <div style="background:var(--accent-light); padding:14px; border-radius:12px; border:1px solid #a5d6a7;">
+              <div style="font-size:0.88rem; color:var(--accent); font-weight:700;">กำไรสุทธิสะสมทั้งปี (<span id="accYearLabel">-</span>)</div>
+              <div style="font-size:1.45rem; font-weight:800; color:var(--accent);"><span id="accYearProfit">0</span> บาท</div>
+              <div style="font-size:0.85rem; color:var(--muted);">รายรับรวม: <span id="accYearRev">0</span> บ. | ต้นทุน: <span id="accYearCost">0</span> บ.</div>
+            </div>
+            <div style="background:#fff8e1; padding:14px; border-radius:12px; border:1px solid #ffe082;">
+              <div style="font-size:0.88rem; color:var(--warn); font-weight:700;">จำนวนบิลทั้งหมดในปีที่เลือก</div>
+              <div style="font-size:1.45rem; font-weight:800; color:var(--warn);"><span id="accYearBillCount">0</span> บิล</div>
+              <div style="font-size:0.85rem; color:var(--muted);">เลือกปีดูกราฟ: <select id="accYearSelect" style="width:auto; padding:2px 8px; font-size:0.85rem;" onchange="renderAccountingAndChart()"></select></div>
+            </div>
+          </div>
+
+          <!-- Monthly Bar Chart -->
+          <div style="margin-bottom:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+              <strong>📈 กราฟเปรียบเทียบ รายรับ - ต้นทุน - กำไร รายเดือน (ม.ค. – ธ.ค.)</strong>
+              <div style="font-size:0.82rem; display:flex; gap:10px;">
+                <span><span style="display:inline-block; width:10px; height:10px; background:var(--blue); border-radius:2px;"></span> รายรับ</span>
+                <span><span style="display:inline-block; width:10px; height:10px; background:var(--warn); border-radius:2px;"></span> ต้นทุนยา</span>
+                <span><span style="display:inline-block; width:10px; height:10px; background:var(--accent); border-radius:2px;"></span> กำไรสุทธิ</span>
+              </div>
+            </div>
+            <div class="chart-box" id="monthlyProfitChart"></div>
+          </div>
+
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; align-items:center;">
+            <label style="margin:0;">ดูบิลรายวัน:</label>
+            <input type="date" id="accFilterDate" style="width:auto; padding:6px 10px;" onchange="renderAccountingAndChart()">
+            <button class="btn btn-sm btn-success" onclick="exportBillsExcel()">📥 Export Excel บิลรายรับ-ต้นทุน-กำไร</button>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>เลขที่บิล</th>
+                  <th>เวลา</th>
+                  <th>คนไข้</th>
+                  <th>รายรับสุทธิ</th>
+                  <th>ต้นทุนยา</th>
+                  <th>กำไรสุทธิ</th>
+                  <th>ชำระโดย</th>
+                  <th>พิมพ์ซ้ำ / ยกเลิก</th>
+                </tr>
+              </thead>
+              <tbody id="accBillsTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- GENERAL EXPORT & BACKUP (STAFF ACCESSIBLE) -->
+      <div class="card">
+        <h3 class="card-title">💾 ส่งออกข้อมูล OPD / การตรวจ และสำรองฐานข้อมูล (.json)</h3>
+        <div class="grid-3" style="margin-bottom:14px;">
+          <button class="btn btn-outline" onclick="exportPatientsExcel()">📥 Export Excel รายชื่อคนไข้ (OPD)</button>
+          <button class="btn btn-outline" onclick="exportVisitsExcel()">📥 Export Excel ประวัติการตรวจ & สั่งยา</button>
+          <button class="btn btn-primary" onclick="exportJsonBackup()">⬇️ บันทึกไฟล์สำรองทั้งระบบ (.json)</button>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <input type="file" id="importJsonFile" accept=".json" style="display:none;" onchange="importJsonBackup(event)">
+            <button class="btn btn-outline btn-block" onclick="document.getElementById('importJsonFile').click()">⬆️ กู้คืนข้อมูลจากไฟล์สำรอง (.json)</button>
+          </div>
+          <button class="btn btn-danger" onclick="openFactoryResetModal()">🗑️ ล้างข้อมูลทั้งหมด (Factory Reset)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. DOCTOR ROOM VIEW (IPAD) -->
+  <div id="doctorView" class="hidden">
+    <div class="card" style="background:var(--primary-light); border-color:var(--primary);">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div>
+          <span style="font-size:0.88rem; color:var(--primary-dark); font-weight:700;">หน้าจอปฏิบัติงานแพทย์ (iPad ห้องตรวจ):</span>
+          <h2 id="activeRoomTitle" style="margin:2px 0 0 0; color:var(--primary-dark);">ห้องตรวจ</h2>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-sm btn-primary" id="docSubTabExamBtn" onclick="switchDoctorSubTab('exam')">🩺 คิวตรวจ & สั่งยา</button>
+          <button class="btn btn-sm btn-outline" id="docSubTabHistoryBtn" onclick="switchDoctorSubTab('history')">🔍 ค้นหาประวัติคนไข้ (ชื่อ / HN)</button>
+          <button class="btn btn-sm btn-outline" id="docSubTabCalBtn" onclick="switchDoctorSubTab('cal')">📅 ปฏิทินนัดหมายห้องนี้</button>
+          <button class="btn btn-sm btn-outline" onclick="openChangeDoctorPinModal()" style="background:#fff;">🔑 ตั้ง/เปลี่ยนรหัสห้องตรวจ</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- DOCTOR SUBTAB 1: EXAM & PRESCRIPTION -->
+    <div id="doctorExamSection" class="grid-2" style="grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); align-items:start;">
+      <!-- Left: Waiting Queue -->
+      <div class="card">
+        <h3 class="card-title">⏳ คิวคนไข้รอตรวจห้องนี้ (<span id="docWaitCount">0</span>)</h3>
+        <div id="doctorQueueList"></div>
+      </div>
+
+      <!-- Right: Exam Form -->
+      <div class="card">
+        <h3 class="card-title">🩺 บันทึกผลตรวจ & สั่งยาจากคลัง</h3>
+        <div id="noPatientSelectedMsg" style="text-align:center; padding:45px 10px; color:var(--muted);">
+          👈 แตะเลือกรายชื่อคนไข้จากคิวด้านซ้ายเพื่อเริ่มตรวจ
+        </div>
+
+        <div id="activeExamForm" class="hidden">
+          <div style="background:#f8f5f0; padding:12px; border-radius:10px; margin-bottom:10px;">
+            <div style="font-size:1.2rem; font-weight:700;" id="exPatientName">-</div>
+            <div style="font-size:0.9rem; color:var(--muted);" id="exPatientMeta">-</div>
+            <div style="margin-top:5px; font-weight:600; color:var(--primary-dark);" id="exVitalSymptom">-</div>
+          </div>
+
+          <div id="exAllergyBox" class="allergy-alert">⚠️ แพ้ยา: -</div>
+
+          <!-- ประวัติการตรวจครั้งก่อนๆ ของคนไข้รายนี้ -->
+          <div id="docPastVisitsBox" class="hidden" style="background:#f3f8ff; border:1px solid #bbdefb; padding:10px 12px; border-radius:10px; margin-bottom:12px;">
+            <div style="font-weight:700; color:var(--blue); margin-bottom:6px;">📜 ประวัติการตรวจ & ยาครั้งก่อนๆ</div>
+            <div id="docPastVisitsList"></div>
+          </div>
+
+          <div class="form-group">
+            <label>📝 บันทึกการตรวจร่างกาย / คำวินิจฉัย (Diagnosis)</label>
+            <textarea id="docDiagnosis" placeholder="พิมพ์หรือใช้ Apple Pencil เขียนผลตรวจ, อัลตราซาวด์..."></textarea>
+          </div>
+
+          <!-- Structured Medicine Selection -->
+          <div style="background:#f4fbf4; border:1.5px solid #a5d6a7; padding:12px; border-radius:12px; margin-bottom:12px;">
+            <label style="color:var(--accent); font-size:1rem;">💊 เลือกยาจากคลังยาคลินิก</label>
+            <div class="grid-3" style="align-items:end; margin-bottom:8px;">
+              <div class="form-group" style="margin:0;">
+                <label style="font-size:0.85rem;">เลือกชื่อยา</label>
+                <select id="docMedSelect" onchange="onDocMedSelectChange()"></select>
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label style="font-size:0.85rem;">จำนวนจ่าย</label>
+                <input type="number" id="docMedQty" value="10" min="1">
+              </div>
+              <button type="button" class="btn btn-success btn-sm" onclick="addMedToDocRx()">+ เพิ่มยาเข้าใบสั่ง</button>
+            </div>
+            <div class="form-group" style="margin-bottom:8px;">
+              <input type="text" id="docMedUsage" placeholder="วิธีรับประทาน (ดึงอัตโนมัติจากคลังยา สามารถแก้เฉพาะคนไข้รายนี้ได้)">
+            </div>
+            <div id="docRxListContainer"></div>
+          </div>
+
+          <div class="form-group">
+            <label>📋 คำแนะนำเพิ่มเติม / รายการยานอกคลัง (ถ้ามี)</label>
+            <textarea id="docPrescriptionNote" style="min-height:60px;" placeholder="ระบุคำแนะนำเพิ่มเติมให้เคาน์เตอร์หรือคนไข้..."></textarea>
+          </div>
+
+          <!-- ส่วนกำหนดยอดเงินและรูปแบบการแสดงราคาในใบเสร็จ (ฝั่งแพทย์) -->
+          <div style="background:#f3f8ff; border:1.5px solid #90caf9; padding:12px; border-radius:12px; margin-bottom:12px;">
+            <label style="color:var(--blue); font-size:1rem; margin-bottom:8px;">💰 กำหนดยอดค่ารักษา & การแสดงราคายาในใบเสร็จคนไข้</label>
+            <div class="grid-2" style="align-items:center;">
+              <div class="form-group" style="margin:0;">
+                <label style="font-size:0.88rem;">ยอดเงินที่แพทย์ระบุ (บาท) <small style="color:var(--muted);">(ว่างไว้ = คิดตามราคายา+ค่าตรวจ)</small></label>
+                <input type="number" id="docCustomTotalFee" placeholder="เช่น 1000 (ยอดเหมาตรวจ+ยา หรือค่าตรวจพิเศษ)" min="0">
+              </div>
+              <div style="padding-top:14px;">
+                <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:700; color:var(--text);">
+                  <input type="checkbox" id="docShowItemPrices" style="width:20px; height:20px; accent-color:var(--primary);">
+                  <span>แสดงราคายาแต่ละตัวในใบเสร็จคนไข้</span>
+                </label>
+                <small style="color:var(--muted); display:block; margin-left:28px;">* หากไม่ติ๊ก: ใบเสร็จคนไข้จะโชว์เฉพาะชื่อยาและยอดรวมสุทธิ (ราคาแยกตัวเห็นเฉพาะหลังบ้าน)</small>
+              </div>
+            </div>
+          </div>
+
+          <!-- Next Appointment by Doctor -->
+          <div style="background:#fffaf2; border:1px solid #ffe0b2; padding:12px; border-radius:12px; margin-bottom:14px;">
+            <label style="color:var(--warn);">📅 นัดตรวจครั้งถัดไป (ลงปฏิทินของห้องนี้ให้อัตโนมัติ)</label>
+            <div class="grid-3">
+              <div class="form-group" style="margin:0;">
+                <label style="font-size:0.85rem;">วันที่นัด</label>
+                <input type="date" id="docNextApptDate">
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label style="font-size:0.85rem;">เวลา</label>
+                <input type="time" id="docNextApptTime" value="09:00">
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label style="font-size:0.85rem;">สาเหตุนัด</label>
+                <input type="text" id="docNextApptReason" placeholder="เช่น ตรวจติดตามอาการ">
+              </div>
+            </div>
+          </div>
+
+          <button class="btn btn-success btn-block" style="font-size:1.1rem; padding:14px;" onclick="submitDoctorExam()">
+            ✅ บันทึกผลตรวจ ส่งรายการยา & วันนัดกลับเคาน์เตอร์
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- DOCTOR SUBTAB 2: PATIENT HISTORY SEARCH (BY NAME OR HN) -->
+    <div id="doctorHistorySection" class="hidden">
+      <div class="card">
+        <h3 class="card-title">🔍 ค้นหาประวัติการรักษาคนไข้ (ค้นหาจาก ชื่อ-นามสกุล, HN หรือ เบอร์โทร)</h3>
+        <div class="form-group">
+          <input type="text" id="docSearchPatientInput" placeholder="พิมพ์ชื่อ, นามสกุล, รหัส HN หรือเบอร์โทรคนไข้..." oninput="renderDoctorPatientSearch()">
+        </div>
+        <div id="docSearchPatientResults"></div>
+        <div id="docFullHistoryDetail" class="hidden" style="margin-top:16px; border-top:2px solid var(--primary-light); padding-top:14px;"></div>
+      </div>
+    </div>
+
+    <!-- DOCTOR SUBTAB 3: ROOM CALENDAR -->
+    <div id="doctorCalSection" class="hidden">
+      <div class="grid-2" style="align-items:start;">
+        <div class="card">
+          <div class="cal-header">
+            <button class="btn btn-sm btn-outline" onclick="changeDocCalMonth(-1)">◀ เดือนก่อน</button>
+            <strong id="docCalMonthTitle" style="font-size:1.1rem; color:var(--primary-dark);">-</strong>
+            <button class="btn btn-sm btn-outline" onclick="changeDocCalMonth(1)">เดือนถัดไป ▶</button>
+          </div>
+          <div class="cal-grid" id="docCalGrid"></div>
+          <div style="margin-top:8px; font-size:0.85rem; color:#1b5e20; font-weight:600;">* ช่องสีเขียวคือวันที่มีคนไข้นัดตรวจกับห้องนี้</div>
+        </div>
+        <div class="card">
+          <h3 class="card-title">📋 รายชื่อนัดหมายวันที่ <span id="docSelectedApptDateLabel">-</span></h3>
+          <div id="docApptDayList"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- MODAL: FIREBASE CLOUD SETUP -->
+<div id="setupModal" class="modal-backdrop hidden">
+  <div class="card" style="max-width:560px; width:100%; max-height:90vh; overflow-y:auto;">
+    <h3 class="card-title">☁️ ตั้งค่าการซิงค์ข้อมูลระหว่าง คอมพิวเตอร์ ↔ iPad</h3>
+    <p style="font-size:0.92rem; color:var(--muted);">วาง <b>Firebase Realtime Database URL</b> ของคลินิกเพื่อให้คอมพิวเตอร์และ iPad ซิงค์ข้อมูลแบบเรียลไทม์ (ข้อมูลทั้งหมดถูกเข้ารหัส AES-256 ก่อนส่งขึ้น Cloud)</p>
+    <div class="form-group">
+      <label>Firebase Realtime Database URL *</label>
+      <input type="text" id="firebaseUrlInput" placeholder="https://xxxxx-default-rtdb.asia-southeast1.firebasedatabase.app">
+    </div>
+    <div style="display:flex; gap:10px; justify-content:flex-end;">
+      <button class="btn btn-outline" onclick="closeSetupModal()">ปิด</button>
+      <button class="btn btn-primary" onclick="saveFirebaseConfig()">บันทึกและเชื่อมต่อ</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: CHANGE OWNER PIN -->
+<div id="changeOwnerPinModal" class="modal-backdrop hidden">
+  <div class="card" style="max-width:420px; width:100%;">
+    <h3 class="card-title">🔑 เปลี่ยนรหัสผ่านเจ้าของคลินิก (Owner PIN)</h3>
+    <div class="form-group">
+      <label>รหัสผ่านใหม่ *</label>
+      <input type="password" id="newOwnerPinInput" placeholder="ตั้งรหัสผ่านใหม่สำหรับเจ้าของคลินิก">
+    </div>
+    <div class="form-group">
+      <label>ยืนยันรหัสผ่านใหม่อีกครั้ง *</label>
+      <input type="password" id="confirmOwnerPinInput" placeholder="กรอกรหัสผ่านใหม่อีกครั้ง">
+    </div>
+    <div style="display:flex; gap:10px; justify-content:flex-end;">
+      <button class="btn btn-outline" onclick="closeChangeOwnerPinModal()">ยกเลิก</button>
+      <button class="btn btn-success" onclick="saveNewOwnerPin()">บันทึกรหัสใหม่</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: DOCTOR ROOM PIN GATE -->
+<div id="doctorRoomPinModal" class="modal-backdrop hidden">
+  <div class="card" style="max-width:420px; width:100%; border:2px solid var(--primary);">
+    <h3 class="card-title">🩺 ยืนยันรหัสผ่านเข้าห้องตรวจแพทย์</h3>
+    <p style="font-size:0.92rem; color:var(--muted); margin-top:0;">เฉพาะแพทย์ผู้ตรวจเท่านั้น กรุณากรอกรหัสผ่านสำหรับ <b id="targetDoctorRoomPinTitle" style="color:var(--primary-dark);">-</b></p>
+    <div class="form-group">
+      <label>รหัสผ่านห้องตรวจ (Doctor PIN) *</label>
+      <input type="password" id="doctorRoomPinInput" placeholder="กรอกรหัสผ่านห้องตรวจ..." onkeydown="if(event.key==='Enter') verifyDoctorRoomPin()">
+      <small style="color:var(--muted);">* รหัสเริ่มต้นครั้งแรก: <b>DOC1234</b> (คุณหมอเปลี่ยนรหัสเองได้เมื่อเข้าห้องตรวจ)</small>
+    </div>
+    <div style="display:flex; gap:10px; justify-content:flex-end;">
+      <button class="btn btn-outline" onclick="closeDoctorRoomPinModal()">ยกเลิก</button>
+      <button class="btn btn-primary" onclick="verifyDoctorRoomPin()">🔓 เข้าสู่ห้องตรวจ</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: CHANGE DOCTOR ROOM PIN -->
+<div id="changeDoctorPinModal" class="modal-backdrop hidden">
+  <div class="card" style="max-width:420px; width:100%;">
+    <h3 class="card-title">🔑 ตั้ง/เปลี่ยนรหัสผ่านเข้าห้องตรวจนี้</h3>
+    <p style="font-size:0.88rem; color:var(--muted); margin-top:0;">รหัสนี้ใช้ป้องกันไม่ให้เจ้าหน้าที่เคาน์เตอร์เปิดดูข้อมูลในห้องตรวจของคุณหมอ</p>
+    <div class="form-group">
+      <label>รหัสผ่านห้องตรวจใหม่ *</label>
+      <input type="password" id="newDoctorPinInput" placeholder="ตั้งรหัสผ่านใหม่ (อย่างน้อย 4 ตัว)">
+    </div>
+    <div class="form-group">
+      <label>ยืนยันรหัสผ่านใหม่อีกครั้ง *</label>
+      <input type="password" id="confirmDoctorPinInput" placeholder="กรอกรหัสผ่านใหม่อีกครั้ง">
+    </div>
+    <div style="display:flex; gap:10px; justify-content:flex-end;">
+      <button class="btn btn-outline" onclick="closeChangeDoctorPinModal()">ยกเลิก</button>
+      <button class="btn btn-success" onclick="saveNewDoctorPin()">บันทึกรหัสห้องตรวจ</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: FACTORY RESET WITH PASSWORD 'KRAMPUS' -->
+<div id="factoryResetModal" class="modal-backdrop hidden">
+  <div class="card" style="max-width:450px; width:100%; border:2px solid var(--danger);">
+    <h3 class="card-title" style="color:var(--danger);">⚠️ ล้างข้อมูลทั้งหมด (Factory Reset)</h3>
+    <p style="font-size:0.92rem;">การกระทำนี้จะลบประวัติคนไข้ OPD คิวตรวจ บิลรายรับ และนัดหมายทั้งหมดอย่างถาวร กรุณาพิมพ์รหัสยืนยัน <b>KRAMPUS</b> ด้านล่างเพื่อดำเนินการ:</p>
+    <div class="form-group">
+      <input type="password" id="resetConfirmPassInput" placeholder="พิมพ์รหัสยืนยัน...">
+    </div>
+    <div style="display:flex; gap:10px; justify-content:flex-end;">
+      <button class="btn btn-outline" onclick="closeFactoryResetModal()">ยกเลิก</button>
+      <button class="btn btn-danger" onclick="executeFactoryReset()">ยืนยันล้างข้อมูลทั้งหมด</button>
+    </div>
+  </div>
+</div>
+
+<!-- CUSTOM CONFIRM MODAL -->
+<div id="confirmModal" class="modal-backdrop hidden">
+  <div class="card" style="max-width:420px; width:100%;">
+    <h3 class="card-title">⚠️ ยืนยันการทำรายการ</h3>
+    <p id="confirmMessage" style="margin:10px 0 20px 0;"></p>
+    <div style="display:flex; gap:10px; justify-content:flex-end;">
+      <button class="btn btn-outline" onclick="closeConfirmModal(false)">ยกเลิก</button>
+      <button class="btn btn-danger" onclick="closeConfirmModal(true)">ยืนยัน</button>
+    </div>
+  </div>
+</div>
+
+<!-- AUTO-LOCK SCREEN OVERLAY -->
+<div id="autoLockOverlay" class="hidden">
+  <div class="card" style="max-width:420px; width:100%; text-align:center;">
+    <div style="font-size:2.6rem;">🔒</div>
+    <h3 style="margin:6px 0; color:var(--primary-dark);">หน้าจอถูกล็อกเพื่อความปลอดภัยข้อมูลคนไข้</h3>
+    <p style="font-size:0.9rem; color:var(--muted);">กรุณากรอกรหัสผ่านห้องคลินิกเพื่อปลดล็อกหน้าจอ</p>
+    <div class="form-group">
+      <input type="password" id="unlockScreenPassInput" placeholder="กรอกรหัสผ่านห้องคลินิก">
+    </div>
+    <button class="btn btn-primary btn-block" onclick="unlockScreen()">🔓 ปลดล็อกหน้าจอ</button>
+  </div>
+</div>
+
+<div id="toastBox"></div>
+<div id="printSection"></div>
+
+<script>
+// ==================== GLOBAL STATE & SECURITY ====================
+let DB_URL = localStorage.getItem('rakchai_fb_url') || '';
+let ROOM_PASS = sessionStorage.getItem('rakchai_room_pass') || '';
+let ROOM_KEY = sessionStorage.getItem('rakchai_room_key') || '';
+let CURRENT_ROLE = sessionStorage.getItem('rakchai_role') || '';
+let CURRENT_ROOM_NAME = sessionStorage.getItem('rakchai_room_name') || '';
+
+const TODAY_STR = new Date().toISOString().split('T')[0];
+const THAI_MONTHS = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+const THAI_MONTHS_SHORT = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+
+let clinicData = {};
+let activeVisitId = null;
+let docTempRx = [];
+let billingVisitId = null;
+let billingItems = [];
+let syncInterval = null;
+let lastCloudEtag = '';
+let pendingOfflineChanges = false;
+let confirmCallback = null;
+let ownerUnlocked = false;
+let inactivityTimer = null;
+let pendingDoctorRoomId = '';
+let pendingDoctorRoomName = '';
+
+let counterCalYear = new Date().getFullYear();
+let counterCalMonth = new Date().getMonth();
+let selectedCounterApptDate = TODAY_STR;
+
+let docCalYear = new Date().getFullYear();
+let docCalMonth = new Date().getMonth();
+let selectedDocApptDate = TODAY_STR;
+
+function getInitialDemoData() {
+  return {
+    ownerPin: 'OWNER888',
+    rooms: {
+      'room_1': { id: 'room_1', name: 'ห้องตรวจ 1 - นพ.รักชาย', pin: 'DOC1234' }
+    },
+    medicines: {
+      'med_1': { id: 'med_1', name: 'Folic Acid 5 mg', usage: 'รับประทานครั้งละ 1 เม็ด วันละ 1 ครั้ง หลังอาหารเช้า', price: 3, cost: 1, stock: 500, unit: 'เม็ด' },
+      'med_2': { id: 'med_2', name: 'Obimin-AZ', usage: 'รับประทานครั้งละ 1 เม็ด วันละ 1 ครั้ง หลังอาหารเช้า', price: 12, cost: 6, stock: 300, unit: 'เม็ด' },
+      'med_3': { id: 'med_3', name: 'Paracetamol 500 mg', usage: 'รับประทานครั้งละ 1-2 เม็ด ทุก 4-6 ชั่วโมง เวลาปวดหรือมีไข้', price: 2, cost: 0.5, stock: 1000, unit: 'เม็ด' },
+      'med_4': { id: 'med_4', name: 'Utrogestan 200 mg', usage: 'รับประทานหรือเหน็บช่องคลอดครั้งละ 1 เม็ด ก่อนนอน', price: 45, cost: 28, stock: 150, unit: 'เม็ด' }
+    },
+    standardFees: {
+      'fee_1': { id: 'fee_1', name: 'ค่าตรวจแพทย์ / บริการคลินิก', price: 300 },
+      'fee_2': { id: 'fee_2', name: 'ค่าตรวจอัลตราซาวด์ (Ultrasound)', price: 800 },
+      'fee_3': { id: 'fee_3', name: 'ค่าตรวจคัดกรองมะเร็งปากมดลูก', price: 600 }
+    },
+    patients: {
+      'pt_demo_1': {
+        id: 'pt_demo_1',
+        hn: 'HN0001',
+        name: 'นางสาวสมศรี ใจดี (ตัวอย่าง)',
+        phone: '081-234-5678',
+        age: '29 ปี',
+        cid: '1909800123456',
+        disease: 'ไม่มี',
+        address: '123 ถ.เพชรเกษม อ.หาดใหญ่ จ.สงขลา',
+        allergy: 'Penicillin (แพ้ยาเพนิซิลลิน - ผื่นขึ้น)',
+        updatedAt: new Date().toISOString()
+      }
+    },
+    visits: {
+      'v_demo_1': {
+        id: 'v_demo_1',
+        date: TODAY_STR,
+        time: '09:15',
+        patientId: 'pt_demo_1',
+        hn: 'HN0001',
+        patientName: 'นางสาวสมศรี ใจดี (ตัวอย่าง)',
+        patientAge: '29 ปี',
+        patientPhone: '081-234-5678',
+        allergy: 'Penicillin (แพ้ยาเพนิซิลลิน - ผื่นขึ้น)',
+        disease: 'ไม่มี',
+        bp: '115/75 mmHg',
+        weight: '54 kg',
+        symptom: 'ตรวจครรภ์ตามนัด (อายุครรภ์ 16 สัปดาห์)',
+        roomId: 'room_1',
+        roomName: 'ห้องตรวจ 1 - นพ.รักชาย',
+        status: 'waiting',
+        diagnosis: '',
+        prescribedMeds: [],
+        prescriptionNote: '',
+        customTotalFee: '',
+        showItemPrices: false,
+        nextApptDate: '',
+        nextApptTime: '',
+        nextApptReason: ''
+      }
+    },
+    bills: {},
+    appointments: {}
+  };
+}
+
+function ensureDataStructure() {
+  const def = getInitialDemoData();
+  if (!clinicData || typeof clinicData !== 'object') clinicData = def;
+  if (!clinicData.ownerPin) clinicData.ownerPin = 'OWNER888';
+  if (!clinicData.rooms || Object.keys(clinicData.rooms).length === 0) clinicData.rooms = def.rooms;
+  Object.values(clinicData.rooms).forEach(r => { if (!r.pin) r.pin = 'DOC1234'; });
+  if (!clinicData.medicines) clinicData.medicines = def.medicines;
+  if (!clinicData.standardFees) clinicData.standardFees = def.standardFees;
+  if (!clinicData.patients) clinicData.patients = {};
+  if (!clinicData.visits) clinicData.visits = {};
+  if (!clinicData.bills) clinicData.bills = {};
+  if (!clinicData.appointments) clinicData.appointments = {};
+}
+
+// ==================== UI TOAST & CONFIRM ====================
+function showToast(msg, isError = false) {
+  const box = document.getElementById('toastBox');
+  const el = document.createElement('div');
+  el.className = 'toast' + (isError ? ' error' : '');
+  el.innerText = msg;
+  box.appendChild(el);
+  setTimeout(() => {
+    el.style.opacity = '0';
+    el.style.transition = 'opacity 0.3s';
+    setTimeout(() => el.remove(), 300);
+  }, 3200);
+}
+
+function showConfirm(msg, callback) {
+  document.getElementById('confirmMessage').innerText = msg;
+  confirmCallback = callback;
+  document.getElementById('confirmModal').classList.remove('hidden');
+}
+
+function closeConfirmModal(result) {
+  document.getElementById('confirmModal').classList.add('hidden');
+  if (confirmCallback) confirmCallback(result);
+  confirmCallback = null;
+}
+
+// ==================== AES-256 ENCRYPTION & AUTO-LOCK ====================
+async function hashPasscode(str) {
+  const clean = 'rakchai_salt_' + str.trim();
+  if (window.crypto && window.crypto.subtle) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(clean));
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 24);
+  }
+  let h = 0;
+  for (let i = 0; i < clean.length; i++) { h = ((h << 5) - h) + clean.charCodeAt(i); h |= 0; }
+  return 'rk_' + Math.abs(h).toString(16);
+}
+
+function encryptPayload(obj, pass) {
+  const jsonStr = JSON.stringify(obj);
+  if (window.CryptoJS && pass) {
+    return {
+      encrypted: true,
+      updatedAt: Date.now(),
+      cipher: CryptoJS.AES.encrypt(jsonStr, pass).toString()
+    };
+  }
+  return obj;
+}
+
+function decryptPayload(raw, pass) {
+  if (!raw) return null;
+  if (raw.encrypted && raw.cipher && window.CryptoJS && pass) {
+    try {
+      const bytes = CryptoJS.AES.decrypt(raw.cipher, pass);
+      const decryptedStr = bytes.toString(CryptoJS.enc.Utf8);
+      if (!decryptedStr) return null;
+      return JSON.parse(decryptedStr);
+    } catch (e) {
+      return null;
+    }
+  }
+  if (raw.rooms || raw.patients || raw.medicines) return raw;
+  return null;
+}
+
+function resetInactivityTimer() {
+  if (!ROOM_KEY) return;
+  if (inactivityTimer) clearTimeout(inactivityTimer);
+  inactivityTimer = setTimeout(() => {
+    lockScreenNow();
+  }, 3 * 60 * 1000); // Auto-lock after 3 minutes of inactivity
+}
+
+function lockScreenNow() {
+  if (!ROOM_KEY) return;
+  lockOwnerSection();
+  document.getElementById('unlockScreenPassInput').value = '';
+  document.getElementById('autoLockOverlay').classList.remove('hidden');
+}
+
+function unlockScreen() {
+  const inputPass = document.getElementById('unlockScreenPassInput').value.trim();
+  if (inputPass === ROOM_PASS) {
+    document.getElementById('autoLockOverlay').classList.add('hidden');
+    resetInactivityTimer();
+    showToast('ปลดล็อกหน้าจอเรียบร้อยแล้ว');
+  } else {
+    showToast('รหัสผ่านห้องคลินิกไม่ถูกต้องครับ', true);
+  }
+}
+
+['click', 'mousemove', 'keydown', 'touchstart'].forEach(evt => {
+  window.addEventListener(evt, resetInactivityTimer, { passive: true });
+});
+
+// ==================== INITIALIZATION & SMART OFFLINE SYNC ====================
+window.onload = async () => {
+  document.getElementById('filterQueueDate').value = TODAY_STR;
+  document.getElementById('accFilterDate').value = TODAY_STR;
+  document.getElementById('newApptDate').value = TODAY_STR;
+  document.getElementById('firebaseUrlInput').value = DB_URL;
+
+  if (ROOM_KEY && ROOM_PASS) {
+    document.getElementById('btnLockScreen').classList.remove('hidden');
+    await pullFromCloud();
+    renderRoomSelection();
+    if (CURRENT_ROLE) {
+      enterWorkspace(CURRENT_ROLE, CURRENT_ROOM_NAME);
+    }
+    startAutoSync();
+    resetInactivityTimer();
+  }
+};
+
+function startAutoSync() {
+  if (syncInterval) clearInterval(syncInterval);
+  syncInterval = setInterval(async () => {
+    if (ROOM_KEY && DB_URL) {
+      if (pendingOfflineChanges) {
+        await syncOfflineMerge();
+      } else {
+        await pullFromCloud(true);
+      }
+    }
+  }, 4000);
+}
+
+function getEndpoint() {
+  if (!DB_URL || !ROOM_KEY) return null;
+  const cleanUrl = DB_URL.replace(/\/$/, '');
+  return `${cleanUrl}/clinic_opd_v3/${ROOM_KEY}.json`;
+}
+
+function mergeClinicObjects(cloudObj, localObj) {
+  const merged = JSON.parse(JSON.stringify(cloudObj));
+  ['rooms', 'medicines', 'standardFees', 'patients', 'visits', 'bills', 'appointments'].forEach(col => {
+    if (!merged[col]) merged[col] = {};
+    if (localObj[col]) {
+      Object.keys(localObj[col]).forEach(k => {
+        merged[col][k] = localObj[col][k];
+      });
+    }
+  });
+  if (localObj.ownerPin) merged.ownerPin = localObj.ownerPin;
+  return merged;
+}
+
+async function syncOfflineMerge() {
+  const url = getEndpoint();
+  if (!url) return;
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('Offline');
+    const raw = await res.json();
+    const cloudData = decryptPayload(raw, ROOM_PASS);
+    if (cloudData) {
+      clinicData = mergeClinicObjects(cloudData, clinicData);
+      ensureDataStructure();
+    }
+    pendingOfflineChanges = false;
+    await pushToCloud();
+    refreshCurrentScreen();
+    showToast('🔄 Wi-Fi กลับมาแล้ว! รวมข้อมูลออฟไลน์ขึ้น Cloud สำเร็จ');
+  } catch (e) {
+    // Still offline
+  }
+}
+
+async function pullFromCloud(silent = false) {
+  const url = getEndpoint();
+  const localKey = 'rakchai_enc_v3_' + ROOM_KEY;
+  if (!url) {
+    const localRaw = localStorage.getItem(localKey);
+    if (localRaw) {
+      const dec = decryptPayload(JSON.parse(localRaw), ROOM_PASS);
+      clinicData = dec || getInitialDemoData();
+    } else {
+      clinicData = getInitialDemoData();
+      localStorage.setItem(localKey, JSON.stringify(encryptPayload(clinicData, ROOM_PASS)));
+    }
+    ensureDataStructure();
+    updateSyncStatus(false, 'โหมดในเครื่อง (เข้ารหัส AES-256)');
+    refreshCurrentScreen();
+    return;
+  }
+  try {
+    const headers = {};
+    if (lastCloudEtag) headers['If-None-Match'] = lastCloudEtag;
+    const res = await fetch(url, { headers });
+    if (res.status === 304) {
+      updateSyncStatus(true, 'ซิงค์ Cloud เรียลไทม์ (AES-256)');
+      return;
+    }
+    if (!res.ok) throw new Error('Network error');
+    const newEtag = res.headers.get('ETag');
+    if (newEtag) lastCloudEtag = newEtag;
+
+    const raw = await res.json();
+    if (raw) {
+      const dec = decryptPayload(raw, ROOM_PASS);
+      if (dec) {
+        clinicData = dec;
+        ensureDataStructure();
+        localStorage.setItem(localKey, JSON.stringify(raw));
+      } else {
+        showToast('รหัสผ่านไม่ตรงกับข้อมูลที่เข้ารหัสไว้ใน Cloud', true);
+      }
+    } else {
+      ensureDataStructure();
+      await pushToCloud();
+    }
+    updateSyncStatus(true, 'ซิงค์ Cloud เรียลไทม์ (AES-256)');
+    refreshCurrentScreen();
+  } catch (e) {
+    const localRaw = localStorage.getItem(localKey);
+    if (localRaw) {
+      const dec = decryptPayload(JSON.parse(localRaw), ROOM_PASS);
+      if (dec) clinicData = dec;
+    }
+    ensureDataStructure();
+    updateSyncStatus(false, 'โหมดออฟไลน์ (ทำงานต่อได้ปกติ)');
+  }
+}
+
+async function pushToCloud() {
+  ensureDataStructure();
+  const localKey = 'rakchai_enc_v3_' + ROOM_KEY;
+  const encryptedObj = encryptPayload(clinicData, ROOM_PASS);
+  localStorage.setItem(localKey, JSON.stringify(encryptedObj));
+
+  const url = getEndpoint();
+  if (!url) return;
+  try {
+    const res = await fetch(url, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(encryptedObj)
+    });
+    if (!res.ok) throw new Error('Push failed');
+    const newEtag = res.headers.get('ETag');
+    if (newEtag) lastCloudEtag = newEtag;
+    pendingOfflineChanges = false;
+    updateSyncStatus(true, 'เข้ารหัส AES-256 & ซิงค์สำเร็จ');
+  } catch (e) {
+    pendingOfflineChanges = true;
+    updateSyncStatus(false, 'บันทึกในเครื่องแล้ว (รอซิงค์เมื่อมีเน็ต)');
+  }
+}
+
+function updateSyncStatus(isOnline, text) {
+  const dot = document.getElementById('syncDot');
+  const label = document.getElementById('syncText');
+  if (isOnline) dot.classList.add('online'); else dot.classList.remove('online');
+  label.innerText = text;
+}
+
+// ==================== GATE & ROOM SELECTION + DOCTOR PIN ====================
+async function unlockClinic() {
+  const pass = document.getElementById('clinicPasscode').value.trim();
+  if (!pass) return showToast('กรุณากรอกรหัสผ่านห้องคลินิกก่อนเข้าใช้งานครับ', true);
+  ROOM_PASS = pass;
+  ROOM_KEY = await hashPasscode(pass);
+  sessionStorage.setItem('rakchai_room_pass', ROOM_PASS);
+  sessionStorage.setItem('rakchai_room_key', ROOM_KEY);
+
+  document.getElementById('btnLockScreen').classList.remove('hidden');
+  await pullFromCloud();
+  renderRoomSelection();
+  document.getElementById('roleSelectorArea').classList.remove('hidden');
+  startAutoSync();
+  resetInactivityTimer();
+  showToast('ปลดล็อกและถอดรหัสข้อมูล AES-256 สำเร็จ');
+}
+
+async function quickDemoLogin() {
+  document.getElementById('clinicPasscode').value = 'Rakchai2026';
+  await unlockClinic();
+}
+
+function renderRoomSelection() {
+  const grid = document.getElementById('roomListGrid');
+  let html = `
+    <div class="room-card" onclick="enterWorkspace('counter', 'เคาน์เตอร์หน้าคลินิก')" style="border-color:var(--primary); background:#fffaf5;">
+      <div style="font-size:2.2rem;">🖥️</div>
+      <div style="font-weight:700; font-size:1.12rem; margin-top:6px;">เคาน์เตอร์ (OPD & คิดเงิน)</div>
+      <div style="font-size:0.86rem; color:var(--muted);">ลงทะเบียน / คิดเงิน / นัดหมาย / คลังยา</div>
+    </div>
+  `;
+  Object.values(clinicData.rooms || {}).forEach(r => {
+    html += `
+      <div class="room-card" onclick="promptDoctorRoomPin('${r.id}', '${escapeHtml(r.name)}')">
+        <div style="font-size:2.2rem;">🩺</div>
+        <div style="font-weight:700; font-size:1.12rem; margin-top:6px;">${escapeHtml(r.name)}</div>
+        <div style="font-size:0.86rem; color:var(--accent);">🔒 เฉพาะแพทย์ (ต้องใส่รหัสห้องตรวจ)</div>
+      </div>
+    `;
+  });
+  grid.innerHTML = html;
+}
+
+function promptDoctorRoomPin(roomId, roomName) {
+  pendingDoctorRoomId = roomId;
+  pendingDoctorRoomName = roomName;
+  document.getElementById('targetDoctorRoomPinTitle').innerText = roomName;
+  document.getElementById('doctorRoomPinInput').value = '';
+  document.getElementById('doctorRoomPinModal').classList.remove('hidden');
+  setTimeout(() => document.getElementById('doctorRoomPinInput').focus(), 100);
+}
+
+function closeDoctorRoomPinModal() {
+  pendingDoctorRoomId = '';
+  pendingDoctorRoomName = '';
+  document.getElementById('doctorRoomPinModal').classList.add('hidden');
+}
+
+function verifyDoctorRoomPin() {
+  const inputPin = document.getElementById('doctorRoomPinInput').value.trim();
+  const room = clinicData.rooms[pendingDoctorRoomId];
+  const validPin = (room && room.pin) ? room.pin : 'DOC1234';
+  if (inputPin === validPin) {
+    const rId = pendingDoctorRoomId;
+    const rName = pendingDoctorRoomName;
+    closeDoctorRoomPinModal();
+    enterWorkspace(rId, rName);
+    showToast(`เข้าสู่ ${rName} เรียบร้อยแล้ว`);
+  } else {
+    showToast('รหัสผ่านห้องตรวจไม่ถูกต้อง! เฉพาะแพทย์ผู้ตรวจเท่านั้นที่เข้าได้ครับ', true);
+  }
+}
+
+function openChangeDoctorPinModal() {
+  document.getElementById('newDoctorPinInput').value = '';
+  document.getElementById('confirmDoctorPinInput').value = '';
+  document.getElementById('changeDoctorPinModal').classList.remove('hidden');
+}
+
+function closeChangeDoctorPinModal() {
+  document.getElementById('changeDoctorPinModal').classList.add('hidden');
+}
+
+async function saveNewDoctorPin() {
+  const p1 = document.getElementById('newDoctorPinInput').value.trim();
+  const p2 = document.getElementById('confirmDoctorPinInput').value.trim();
+  if (!p1 || p1.length < 4) return showToast('กรุณาตั้งรหัสผ่านห้องตรวจอย่างน้อย 4 ตัวอักษรครับ', true);
+  if (p1 !== p2) return showToast('รหัสผ่านทั้ง 2 ช่องไม่ตรงกันครับ', true);
+  if (clinicData.rooms[CURRENT_ROLE]) {
+    clinicData.rooms[CURRENT_ROLE].pin = p1;
+    await pushToCloud();
+    closeChangeDoctorPinModal();
+    showToast('บันทึกรหัสผ่านเข้าห้องตรวจใหม่เรียบร้อยแล้ว');
+  }
+}
+
+async function addNewDoctorRoom() {
+  const name = document.getElementById('newRoomName').value.trim();
+  if (!name) return showToast('กรุณาระบุชื่อห้องตรวจและชื่อแพทย์ครับ', true);
+  const id = 'room_' + Date.now();
+  clinicData.rooms[id] = { id, name, pin: 'DOC1234' };
+  document.getElementById('newRoomName').value = '';
+  await pushToCloud();
+  renderRoomSelection();
+  showToast(`เพิ่ม "${name}" เรียบร้อยแล้ว (รหัสเริ่มต้น: DOC1234)`);
+}
+
+function enterWorkspace(role, roomName) {
+  CURRENT_ROLE = role;
+  CURRENT_ROOM_NAME = roomName;
+  sessionStorage.setItem('rakchai_role', role);
+  sessionStorage.setItem('rakchai_room_name', roomName);
+
+  document.getElementById('gateView').classList.add('hidden');
+  document.getElementById('btnSwitchRole').classList.remove('hidden');
+
+  if (role === 'counter') {
+    document.getElementById('counterView').classList.remove('hidden');
+    document.getElementById('doctorView').classList.add('hidden');
+    refreshCounterAll();
+  } else {
+    document.getElementById('counterView').classList.add('hidden');
+    document.getElementById('doctorView').classList.remove('hidden');
+    document.getElementById('activeRoomTitle').innerText = roomName;
+    refreshDoctorAll();
+  }
+}
+
+function logoutRoom() {
+  sessionStorage.removeItem('rakchai_role');
+  sessionStorage.removeItem('rakchai_room_name');
+  CURRENT_ROLE = '';
+  activeVisitId = null;
+  billingVisitId = null;
+  lockOwnerSection();
+  document.getElementById('counterView').classList.add('hidden');
+  document.getElementById('doctorView').classList.add('hidden');
+  document.getElementById('btnSwitchRole').classList.add('hidden');
+  document.getElementById('gateView').classList.remove('hidden');
+  document.getElementById('roleSelectorArea').classList.remove('hidden');
+  renderRoomSelection();
+}
+
+function refreshCurrentScreen() {
+  if (CURRENT_ROLE === 'counter') refreshCounterAll();
+  else if (CURRENT_ROLE) refreshDoctorAll();
+}
+
+function refreshCounterAll() {
+  populateRoomDropdowns();
+  renderCounterQueue();
+  renderStockTable();
+  renderStandardFees();
+  renderCounterCalendar();
+  if (ownerUnlocked) renderAccountingAndChart();
+}
+
+function refreshDoctorAll() {
+  populateDocMedDropdown();
+  renderDoctorQueue();
+  renderDocCalendar();
+}
+
+// ==================== COUNTER TABS & OPD ====================
+function switchCounterTab(tab) {
+  ['opd', 'queue', 'appt', 'stock', 'acc'].forEach(t => {
+    document.getElementById('counterTab' + capitalize(t)).classList.toggle('hidden', tab !== t);
+    document.getElementById('tab' + capitalize(t) + 'Btn').classList.toggle('active', tab === t);
+  });
+  if (tab !== 'acc') lockOwnerSection();
+  if (tab === 'queue') renderCounterQueue();
+  if (tab === 'appt') renderCounterCalendar();
+  if (tab === 'stock') { renderStockTable(); renderStandardFees(); }
+  if (tab === 'acc') {
+    populateAccYearSelect();
+    if (ownerUnlocked) renderAccountingAndChart();
+  }
+}
+
+function populateRoomDropdowns() {
+  const roomsHtml = Object.values(clinicData.rooms || {}).map(r => `<option value="${r.id}">${escapeHtml(r.name)}</option>`).join('');
+  ['targetDoctorRoom', 'newApptRoom'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const prev = el.value;
+    el.innerHTML = roomsHtml;
+    if (prev && clinicData.rooms[prev]) el.value = prev;
+  });
+  const filterEl = document.getElementById('counterApptRoomFilter');
+  if (filterEl) {
+    const prevF = filterEl.value;
+    filterEl.innerHTML = `<option value="ALL">แสดงนัดหมายทุกห้องตรวจ / แพทย์ทุกท่าน</option>` + roomsHtml;
+    if (prevF) filterEl.value = prevF;
+  }
+}
+
+function renderPatientSearch() {
+  const q = document.getElementById('searchPatientInput').value.trim().toLowerCase();
+  const box = document.getElementById('patientSearchResults');
+  if (!q) { box.innerHTML = ''; return; }
+  const matches = Object.values(clinicData.patients || {}).filter(p =>
+    (p.name && p.name.toLowerCase().includes(q)) ||
+    (p.phone && p.phone.includes(q)) ||
+    (p.hn && p.hn.toLowerCase().includes(q))
+  ).slice(0, 8);
+
+  if (matches.length === 0) {
+    box.innerHTML = `<div style="color:var(--muted); font-size:0.9rem; padding:6px;">ไม่พบประวัติเก่า สามารถกรอกข้อมูลด้านล่างเพื่อลงทะเบียนใหม่ได้เลย</div>`;
+    return;
+  }
+  box.innerHTML = matches.map(p => `
+    <div onclick="selectPatientToForm('${p.id}')" style="padding:10px 12px; border:1.5px solid var(--border); border-radius:10px; margin-bottom:6px; cursor:pointer; background:#fffaf5; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+      <div>
+        <b>${escapeHtml(p.name)}</b> <span style="color:var(--muted); font-size:0.85rem;">(HN: ${escapeHtml(p.hn)})</span><br>
+        <small>โทร: ${escapeHtml(p.phone || '-')} | ที่อยู่: ${escapeHtml(p.address || '-')}</small>
+      </div>
+      <div>
+        ${p.allergy && p.allergy !== 'ไม่แพ้ยา' ? `<span class="badge badge-allergy">⚠️ แพ้ยา: ${escapeHtml(p.allergy)}</span>` : '<span class="badge badge-paid">ไม่แพ้ยา</span>'}
+      </div>
+    </div>
+  `).join('');
+}
+
+function selectPatientToForm(pid) {
+  const p = clinicData.patients[pid];
+  if (!p) return;
+  document.getElementById('opdId').value = p.id;
+  document.getElementById('opdHn').value = p.hn || '';
+  document.getElementById('opdName').value = p.name || '';
+  document.getElementById('opdPhone').value = p.phone || '';
+  document.getElementById('opdAge').value = p.age || '';
+  document.getElementById('opdCid').value = p.cid || '';
+  document.getElementById('opdDisease').value = p.disease || '';
+  document.getElementById('opdAddress').value = p.address || '';
+  document.getElementById('opdAllergy').value = p.allergy || 'ไม่แพ้ยา';
+  document.getElementById('patientSearchResults').innerHTML = '';
+  document.getElementById('searchPatientInput').value = '';
+  showToast(`ดึงข้อมูล OPD ของ ${p.name} เรียบร้อยแล้ว`);
+}
+
+function clearOpdForm() {
+  ['opdId','opdHn','opdName','opdPhone','opdAge','opdCid','opdDisease','opdAddress','opdAllergy','visitBp','visitWeight','visitSymptom'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  showToast('ล้างฟอร์มพร้อมลงทะเบียนคนไข้ใหม่แล้ว');
+}
+
+function getOpdFormData() {
+  const name = document.getElementById('opdName').value.trim();
+  if (!name) { showToast('กรุณากรอกชื่อ-นามสกุลคนไข้ครับ', true); return null; }
+  let id = document.getElementById('opdId').value;
+  if (!id) id = 'pt_' + Date.now();
+  let hn = document.getElementById('opdHn').value.trim();
+  if (!hn) {
+    const count = Object.keys(clinicData.patients || {}).length + 1;
+    hn = 'HN' + String(count).padStart(4, '0');
+  }
+  return {
+    id, hn, name,
+    phone: document.getElementById('opdPhone').value.trim(),
+    age: document.getElementById('opdAge').value.trim(),
+    cid: document.getElementById('opdCid').value.trim(),
+    disease: document.getElementById('opdDisease').value.trim(),
+    address: document.getElementById('opdAddress').value.trim(),
+    allergy: document.getElementById('opdAllergy').value.trim() || 'ไม่แพ้ยา',
+    updatedAt: new Date().toISOString()
+  };
+}
+
+async function saveOpdOnly() {
+  const pt = getOpdFormData();
+  if (!pt) return;
+  clinicData.patients[pt.id] = pt;
+  document.getElementById('opdId').value = pt.id;
+  document.getElementById('opdHn').value = pt.hn;
+  await pushToCloud();
+  showToast(`บันทึก OPD Card ของคุณ ${pt.name} (${pt.hn}) เรียบร้อยแล้ว`);
+}
+
+async function sendToDoctorRoom() {
+  const pt = getOpdFormData();
+  if (!pt) return;
+  const roomId = document.getElementById('targetDoctorRoom').value;
+  if (!roomId) return showToast('กรุณาเลือกห้องตรวจครับ', true);
+
+  clinicData.patients[pt.id] = pt;
+
+  const visitId = 'v_' + Date.now();
+  const timeStr = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+  const roomName = clinicData.rooms[roomId]?.name || roomId;
+
+  clinicData.visits[visitId] = {
+    id: visitId,
+    date: TODAY_STR,
+    time: timeStr,
+    patientId: pt.id,
+    hn: pt.hn,
+    patientName: pt.name,
+    patientAge: pt.age,
+    patientPhone: pt.phone,
+    allergy: pt.allergy,
+    disease: pt.disease,
+    bp: document.getElementById('visitBp').value.trim(),
+    weight: document.getElementById('visitWeight').value.trim(),
+    symptom: document.getElementById('visitSymptom').value.trim(),
+    roomId,
+    roomName,
+    status: 'waiting',
+    diagnosis: '',
+    prescribedMeds: [],
+    prescriptionNote: '',
+    customTotalFee: '',
+    showItemPrices: false,
+    nextApptDate: '',
+    nextApptTime: '',
+    nextApptReason: ''
+  };
+
+  await pushToCloud();
+  clearOpdForm();
+  showToast(`📤 ส่งคิวคุณ ${pt.name} เข้า "${roomName}" เรียบร้อยแล้ว!`);
+  switchCounterTab('queue');
+}
+
+// ==================== QUEUE & BILLING ====================
+function renderCounterQueue() {
+  const filterDate = document.getElementById('filterQueueDate').value;
+  const list = Object.values(clinicData.visits || {})
+    .filter(v => v.date === filterDate)
+    .sort((a, b) => b.id.localeCompare(a.id));
+
+  const doneCount = list.filter(v => v.status === 'done').length;
+  document.getElementById('doneCountBadge').innerText = doneCount;
+
+  const container = document.getElementById('counterQueueList');
+  if (list.length === 0) {
+    container.innerHTML = `<div style="text-align:center; padding:30px; color:var(--muted);">ยังไม่มีรายการคิวตรวจในวันที่เลือก</div>`;
+    return;
+  }
+
+  container.innerHTML = list.map(v => {
+    const isDone = v.status === 'done';
+    const isPaid = v.status === 'paid';
+    let statusBadge = `<span class="badge badge-wait">⏳ รอตรวจในห้อง</span>`;
+    if (isDone) statusBadge = `<span class="badge badge-done">🩺 ตรวจเสร็จแล้ว (รอคิดเงิน)</span>`;
+    if (isPaid) statusBadge = `<span class="badge badge-paid">✅ ชำระเงินเรียบร้อย</span>`;
+
+    const medsSummary = (v.prescribedMeds || []).map(m => `${m.name} x${m.qty}`).join(', ');
+
+    return `
+      <div class="queue-item ${v.status}">
+        <div style="flex:1; min-width:250px;">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            ${statusBadge}
+            <strong>${escapeHtml(v.patientName)}</strong> <span style="color:var(--muted);">(${escapeHtml(v.hn)})</span>
+            <span style="font-size:0.85rem; color:var(--muted);">เวลา ${v.time} น.</span>
+          </div>
+          <div style="font-size:0.9rem; margin-top:4px;">
+            ห้องตรวจ: <b>${escapeHtml(v.roomName)}</b> | อาการ: ${escapeHtml(v.symptom || '-')}
+          </div>
+          ${v.allergy && v.allergy !== 'ไม่แพ้ยา' ? `<div style="color:var(--danger); font-weight:700; font-size:0.9rem; margin-top:3px;">⚠️ แพ้ยา: ${escapeHtml(v.allergy)}</div>` : ''}
+          ${(isDone || isPaid) ? `
+            <div style="background:#fff; border:1px solid #d0e2f2; padding:10px; border-radius:8px; margin-top:8px; font-size:0.92rem;">
+              <div><b>วินิจฉัย:</b> ${escapeHtml(v.diagnosis || '-')}</div>
+              <div style="color:#1b5e20; margin-top:3px;"><b>💊 ยาที่หมอสั่ง:</b> ${escapeHtml(medsSummary || 'ไม่มีรายการยาในคลัง')}</div>
+              ${v.customTotalFee ? `<div style="color:var(--blue); font-weight:700; margin-top:3px;">💰 ยอดที่แพทย์ระบุ: ${Number(v.customTotalFee).toLocaleString()} บาท (${v.showItemPrices ? 'โชว์ราคาแยกตัว' : 'ไม่โชว์ราคายาแยกตัว'})</div>` : ''}
+              ${v.prescriptionNote ? `<div><b>หมายเหตุหมอ:</b> ${escapeHtml(v.prescriptionNote)}</div>` : ''}
+              ${v.nextApptDate ? `<div style="color:var(--warn); font-weight:600; margin-top:3px;">📅 นัดถัดไป: ${formatThaiDate(v.nextApptDate)} เวลา ${v.nextApptTime || ''} น. (${escapeHtml(v.nextApptReason || '-')})</div>` : ''}
+            </div>
+          ` : ''}
+        </div>
+        <div style="display:flex; flex-direction:column; gap:6px; min-width:190px;">
+          ${isDone ? `<button class="btn btn-sm btn-success" onclick="openBillingPanel('${v.id}')">💰 คิดเงิน / ออกใบเสร็จ</button>` : ''}
+          ${isPaid && v.billId ? `
+            <button class="btn btn-sm btn-primary" onclick="printClinicReceipt58mm('${v.billId}')">🖨️ 1. ใบเสร็จคลินิก (58mm)</button>
+            <button class="btn btn-sm btn-blue" onclick="printPatientSummary58mm('${v.billId}')">🧾 2. ใบสรุปคนไข้ + วันนัด</button>
+            <button class="btn btn-sm btn-warn" onclick="printDrugStickers58mm('${v.billId}')">🏷️ 3. สติกเกอร์ติดซองยา</button>
+          ` : ''}
+          <button class="btn btn-sm btn-outline" style="color:var(--danger); border-color:var(--danger);" onclick="deleteVisit('${v.id}')">ลบคิว</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function openBillingPanel(vid) {
+  const v = clinicData.visits[vid];
+  if (!v) return;
+  billingVisitId = vid;
+  document.getElementById('billPatientTitle').innerText = `${v.patientName} (${v.hn})`;
+  document.getElementById('billDoctorNoteSummary').innerHTML = `
+    <b>แพทย์ผู้ตรวจ:</b> ${escapeHtml(v.roomName)} | <b>วินิจฉัย:</b> ${escapeHtml(v.diagnosis || '-')}
+    ${v.customTotalFee ? `<br><span style="color:var(--blue); font-weight:700;">💰 ยอดเงินที่แพทย์กำหนดจากห้องตรวจ: ${Number(v.customTotalFee).toLocaleString()} บาท</span>` : ''}
+    ${v.nextApptDate ? `<br><span style="color:var(--warn);"><b>📅 นัดครั้งถัดไป:</b> ${formatThaiDate(v.nextApptDate)} เวลา ${v.nextApptTime || ''} น. (${escapeHtml(v.nextApptReason || '-')})</span>` : ''}
+  `;
+
+  billingItems = [];
+  const hasDoctorCustomTotal = v.customTotalFee !== '' && v.customTotalFee !== null && v.customTotalFee !== undefined && Number(v.customTotalFee) > 0;
+
+  if (hasDoctorCustomTotal) {
+    billingItems.push({
+      type: 'fee',
+      name: 'ค่ารักษาพยาบาลและเวชภัณฑ์',
+      qty: 1,
+      price: Number(v.customTotalFee),
+      cost: 0,
+      isFree: false
+    });
+    (v.prescribedMeds || []).forEach(pm => {
+      const medStock = clinicData.medicines[pm.medId];
+      const unitPrice = medStock ? Number(medStock.price) : Number(pm.price || 0);
+      const unitCost = medStock ? Number(medStock.cost || 0) : Number(pm.cost || 0);
+      billingItems.push({
+        type: 'med', medId: pm.medId, name: pm.name, usage: pm.usage,
+        qty: Number(pm.qty), price: unitPrice, cost: unitCost, isFree: true
+      });
+    });
+  } else {
+    const defaultFee = Object.values(clinicData.standardFees || {})[0];
+    if (defaultFee) {
+      billingItems.push({ type: 'fee', name: defaultFee.name, qty: 1, price: Number(defaultFee.price), cost: 0, isFree: false });
+    }
+    (v.prescribedMeds || []).forEach(pm => {
+      const medStock = clinicData.medicines[pm.medId];
+      const unitPrice = medStock ? Number(medStock.price) : Number(pm.price || 0);
+      const unitCost = medStock ? Number(medStock.cost || 0) : Number(pm.cost || 0);
+      billingItems.push({
+        type: 'med', medId: pm.medId, name: pm.name, usage: pm.usage,
+        qty: Number(pm.qty), price: unitPrice, cost: unitCost, isFree: false
+      });
+    });
+  }
+
+  document.getElementById('billShowItemPrices').checked = Boolean(v.showItemPrices);
+
+  document.getElementById('standardFeeButtons').innerHTML = Object.values(clinicData.standardFees || {}).map(f =>
+    `<button type="button" class="btn btn-sm btn-outline" onclick="addStdFeeToBill('${f.id}')">+ ${escapeHtml(f.name)} (${f.price} บ.)</button>`
+  ).join('');
+
+  document.getElementById('billAddMedSelect').innerHTML = Object.values(clinicData.medicines || {}).map(m =>
+    `<option value="${m.id}">${escapeHtml(m.name)} (${m.price} บ./${m.unit}) [เหลือ ${m.stock}]</option>`
+  ).join('');
+
+  document.getElementById('billDiscount').value = 0;
+  document.getElementById('billNote').value = '';
+  document.getElementById('billingPanel').classList.remove('hidden');
+  renderBillingItems();
+  document.getElementById('billingPanel').scrollIntoView({ behavior: 'smooth' });
+}
+
+function closeBillingPanel() {
+  billingVisitId = null;
+  document.getElementById('billingPanel').classList.add('hidden');
+}
+
+function addStdFeeToBill(fid) {
+  const f = clinicData.standardFees[fid];
+  if (!f) return;
+  billingItems.push({ type: 'fee', name: f.name, qty: 1, price: Number(f.price), cost: 0, isFree: false });
+  renderBillingItems();
+}
+
+function addBillingItemManual() {
+  const customName = document.getElementById('billCustomName').value.trim();
+  const customPrice = Number(document.getElementById('billCustomPrice').value);
+  if (customName) {
+    billingItems.push({ type: 'fee', name: customName, qty: 1, price: customPrice || 0, cost: 0, isFree: false });
+    document.getElementById('billCustomName').value = '';
+    document.getElementById('billCustomPrice').value = '';
+    renderBillingItems();
+    return;
+  }
+  const medId = document.getElementById('billAddMedSelect').value;
+  const qty = Number(document.getElementById('billAddMedQty').value) || 1;
+  const m = clinicData.medicines[medId];
+  if (!m) return;
+  billingItems.push({
+    type: 'med', medId: m.id, name: m.name, usage: m.usage,
+    qty, price: Number(m.price), cost: Number(m.cost || 0), isFree: false
+  });
+  renderBillingItems();
+}
+
+function renderBillingItems() {
+  const tbody = document.getElementById('billingItemsTbody');
+  tbody.innerHTML = billingItems.map((it, idx) => {
+    const lineTotal = it.isFree ? 0 : (it.qty * it.price);
+    return `
+      <tr>
+        <td>
+          <b>${escapeHtml(it.name)}</b>
+          ${it.usage ? `<div style="font-size:0.8rem; color:var(--muted);">${escapeHtml(it.usage)}</div>` : ''}
+        </td>
+        <td><input type="number" value="${it.qty}" min="1" style="padding:4px 6px; width:65px;" onchange="updateBillItemQty(${idx}, this.value)"></td>
+        <td><input type="number" value="${it.price}" min="0" style="padding:4px 6px; width:85px;" ${it.isFree ? 'disabled' : ''} onchange="updateBillItemPrice(${idx}, this.value)"></td>
+        <td style="font-weight:700; color:${it.isFree ? 'var(--accent)' : 'inherit'};">${it.isFree ? 'ฟรี (0)' : lineTotal.toLocaleString()}</td>
+        <td>
+          <button class="btn btn-sm ${it.isFree ? 'btn-success' : 'btn-outline'}" onclick="toggleBillItemFree(${idx})">${it.isFree ? 'คิดเงิน' : 'ฟรี'}</button>
+          <button class="btn btn-sm btn-danger" onclick="removeBillItem(${idx})">ลบ</button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+  recalcBillTotal();
+}
+
+function updateBillItemQty(idx, val) { billingItems[idx].qty = Math.max(1, Number(val) || 1); renderBillingItems(); }
+function updateBillItemPrice(idx, val) { billingItems[idx].price = Math.max(0, Number(val) || 0); renderBillingItems(); }
+function toggleBillItemFree(idx) { billingItems[idx].isFree = !billingItems[idx].isFree; renderBillingItems(); }
+function removeBillItem(idx) { billingItems.splice(idx, 1); renderBillingItems(); }
+
+function recalcBillTotal() {
+  const sub = billingItems.reduce((sum, it) => sum + (it.isFree ? 0 : it.qty * it.price), 0);
+  const disc = Math.max(0, Number(document.getElementById('billDiscount').value) || 0);
+  const net = Math.max(0, sub - disc);
+  document.getElementById('billSubTotal').innerText = sub.toLocaleString();
+  document.getElementById('billNetTotal').innerText = net.toLocaleString();
+}
+
+async function finalizeBill() {
+  if (!billingVisitId || !clinicData.visits[billingVisitId]) return;
+  const v = clinicData.visits[billingVisitId];
+
+  const subTotal = billingItems.reduce((sum, it) => sum + (it.isFree ? 0 : it.qty * it.price), 0);
+  const totalCost = billingItems.reduce((sum, it) => sum + (it.qty * Number(it.cost || 0)), 0);
+  const discount = Math.max(0, Number(document.getElementById('billDiscount').value) || 0);
+  const netTotal = Math.max(0, subTotal - discount);
+  const profit = netTotal - totalCost;
+
+  // Deduct stock
+  billingItems.forEach(it => {
+    if (it.type === 'med' && it.medId && clinicData.medicines[it.medId]) {
+      clinicData.medicines[it.medId].stock = Math.max(0, Number(clinicData.medicines[it.medId].stock) - Number(it.qty));
+    }
+  });
+
+  const billId = 'INV' + Date.now().toString().slice(-6);
+  const timeStr = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+
+  clinicData.bills[billId] = {
+    id: billId,
+    visitId: v.id,
+    date: TODAY_STR,
+    time: timeStr,
+    patientId: v.patientId,
+    hn: v.hn,
+    patientName: v.patientName,
+    roomId: v.roomId,
+    roomName: v.roomName,
+    items: JSON.parse(JSON.stringify(billingItems)),
+    subTotal,
+    discount,
+    netTotal,
+    totalCost,
+    profit,
+    payMethod: document.getElementById('billPayMethod').value,
+    note: document.getElementById('billNote').value.trim(),
+    showItemPrices: document.getElementById('billShowItemPrices').checked,
+    nextApptDate: v.nextApptDate || '',
+    nextApptTime: v.nextApptTime || '',
+    nextApptReason: v.nextApptReason || '',
+    status: 'normal'
+  };
+
+  v.status = 'paid';
+  v.billId = billId;
+
+  await pushToCloud();
+  closeBillingPanel();
+  refreshCounterAll();
+  showToast(`✅ บันทึกบิล ${billId} ยอดชำระ ${netTotal.toLocaleString()} บาท และตัดสต๊อกยาเรียบร้อย!`);
+}
+
+function deleteVisit(vid) {
+  showConfirm('ต้องการลบรายการคิวนี้ใช่หรือไม่?', async (ok) => {
+    if (!ok) return;
+    delete clinicData.visits[vid];
+    await pushToCloud();
+    renderCounterQueue();
+    showToast('ลบรายการคิวเรียบร้อยแล้ว');
+  });
+}
+
+// ==================== DOCTOR ROOM (IPAD) ====================
+function switchDoctorSubTab(sub) {
+  document.getElementById('doctorExamSection').classList.toggle('hidden', sub !== 'exam');
+  document.getElementById('doctorHistorySection').classList.toggle('hidden', sub !== 'history');
+  document.getElementById('doctorCalSection').classList.toggle('hidden', sub !== 'cal');
+
+  document.getElementById('docSubTabExamBtn').className = sub === 'exam' ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-outline';
+  document.getElementById('docSubTabHistoryBtn').className = sub === 'history' ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-outline';
+  document.getElementById('docSubTabCalBtn').className = sub === 'cal' ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-outline';
+
+  if (sub === 'cal') renderDocCalendar();
+  if (sub === 'history') renderDoctorPatientSearch();
+}
+
+function renderDoctorPatientSearch() {
+  const q = document.getElementById('docSearchPatientInput').value.trim().toLowerCase();
+  const resBox = document.getElementById('docSearchPatientResults');
+  const allPatients = Object.values(clinicData.patients || {});
+  const matches = q
+    ? allPatients.filter(p =>
+        (p.name && p.name.toLowerCase().includes(q)) ||
+        (p.hn && p.hn.toLowerCase().includes(q)) ||
+        (p.phone && p.phone.includes(q))
+      )
+    : allPatients.slice(0, 10);
+
+  if (matches.length === 0) {
+    resBox.innerHTML = `<div style="color:var(--muted); padding:10px;">ไม่พบรายชื่อหรือ HN ที่ค้นหา</div>`;
+    return;
+  }
+
+  resBox.innerHTML = matches.slice(0, 15).map(p => `
+    <div onclick="viewDoctorFullPatientHistory('${p.id}')" style="padding:10px 12px; border:1.5px solid var(--border); border-radius:10px; margin-bottom:6px; cursor:pointer; background:#fffaf5; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+      <div>
+        <b>${escapeHtml(p.name)}</b> <span style="color:var(--primary-dark); font-weight:700;">(HN: ${escapeHtml(p.hn)})</span><br>
+        <small style="color:var(--muted);">อายุ: ${escapeHtml(p.age || '-')} | โทร: ${escapeHtml(p.phone || '-')} | โรคประจำตัว: ${escapeHtml(p.disease || 'ไม่มี')}</small>
+      </div>
+      <div>
+        ${p.allergy && p.allergy !== 'ไม่แพ้ยา' ? `<span class="badge badge-allergy">⚠️ แพ้ยา: ${escapeHtml(p.allergy)}</span>` : '<span class="badge badge-paid">ไม่แพ้ยา</span>'}
+      </div>
+    </div>
+  `).join('');
+}
+
+function viewDoctorFullPatientHistory(pid) {
+  const p = clinicData.patients[pid];
+  if (!p) return;
+  const detailBox = document.getElementById('docFullHistoryDetail');
+  detailBox.classList.remove('hidden');
+
+  const visits = Object.values(clinicData.visits || {})
+    .filter(v => (v.patientId === pid || (p.hn && v.hn === p.hn)) && v.status !== 'waiting')
+    .sort((a, b) => b.id.localeCompare(a.id));
+
+  const visitsHtml = visits.length === 0
+    ? `<div style="color:var(--muted); padding:12px;">ยังไม่มีประวัติการตรวจรักษาในระบบ</div>`
+    : visits.map(v => {
+        const medsList = (v.prescribedMeds || []).map(m => `${m.name} x${m.qty} (${m.usage || '-'})`).join('<br>') || '-';
+        return `
+          <div style="border:1px solid #bbdefb; background:#f8fbff; border-radius:10px; padding:12px; margin-bottom:10px;">
+            <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; border-bottom:1px dashed #bbdefb; padding-bottom:6px; margin-bottom:6px;">
+              <strong>📅 วันที่ ${formatThaiDate(v.date)} เวลา ${v.time} น.</strong>
+              <span style="color:var(--primary-dark); font-weight:600;">${escapeHtml(v.roomName)}</span>
+            </div>
+            <div><b>สัญญาณชีพ:</b> BP ${escapeHtml(v.bp || '-')} | น้ำหนัก ${escapeHtml(v.weight || '-')}</div>
+            <div><b>อาการที่มาตรวจ:</b> ${escapeHtml(v.symptom || '-')}</div>
+            <div style="margin-top:4px; color:var(--blue);"><b>ผลวินิจฉัย (Diagnosis):</b> ${escapeHtml(v.diagnosis || '-')}</div>
+            <div style="margin-top:4px; color:#1b5e20;"><b>💊 รายการยาที่สั่ง:</b><br>${medsList}</div>
+            ${v.prescriptionNote ? `<div style="margin-top:4px;"><b>คำแนะนำเพิ่มเติม:</b> ${escapeHtml(v.prescriptionNote)}</div>` : ''}
+            ${v.nextApptDate ? `<div style="margin-top:4px; color:var(--warn);"><b>นัดครั้งถัดไป:</b> ${formatThaiDate(v.nextApptDate)} เวลา ${v.nextApptTime || ''} น. (${escapeHtml(v.nextApptReason || '-')})</div>` : ''}
+          </div>
+        `;
+      }).join('');
+
+  detailBox.innerHTML = `
+    <div style="background:var(--primary-light); padding:12px; border-radius:10px; margin-bottom:12px;">
+      <div style="font-size:1.15rem; font-weight:700; color:var(--primary-dark);">${escapeHtml(p.name)} (HN: ${escapeHtml(p.hn)})</div>
+      <div style="font-size:0.9rem;">อายุ: ${escapeHtml(p.age || '-')} | โทร: ${escapeHtml(p.phone || '-')} | โรคประจำตัว: ${escapeHtml(p.disease || 'ไม่มี')}</div>
+      <div style="margin-top:4px; font-weight:700; color:${p.allergy && p.allergy !== 'ไม่แพ้ยา' ? 'var(--danger)' : 'var(--accent)'};">
+        ${p.allergy && p.allergy !== 'ไม่แพ้ยา' ? `⚠️ แพ้ยา: ${escapeHtml(p.allergy)}` : '✅ ไม่แพ้ยา'}
+      </div>
+    </div>
+    <h4 style="margin:0 0 10px 0; color:var(--primary-dark);">📜 ประวัติการตรวจรักษาทั้งหมด (${visits.length} ครั้ง)</h4>
+    ${visitsHtml}
+  `;
+}
+
+function populateDocMedDropdown() {
+  const sel = document.getElementById('docMedSelect');
+  if (!sel) return;
+  const meds = Object.values(clinicData.medicines || {});
+  sel.innerHTML = meds.map(m => `<option value="${m.id}">${escapeHtml(m.name)} (เหลือ ${m.stock} ${m.unit})</option>`).join('');
+  onDocMedSelectChange();
+}
+
+function onDocMedSelectChange() {
+  const sel = document.getElementById('docMedSelect');
+  if (!sel || !sel.value) return;
+  const m = clinicData.medicines[sel.value];
+  if (m) document.getElementById('docMedUsage').value = m.usage || '';
+}
+
+function renderDoctorQueue() {
+  const myQueue = Object.values(clinicData.visits || {})
+    .filter(v => v.date === TODAY_STR && v.roomId === CURRENT_ROLE)
+    .sort((a, b) => (a.status === 'waiting' ? -1 : 1));
+
+  document.getElementById('docWaitCount').innerText = myQueue.filter(v => v.status === 'waiting').length;
+
+  const box = document.getElementById('doctorQueueList');
+  if (myQueue.length === 0) {
+    box.innerHTML = `<div style="text-align:center; padding:25px; color:var(--muted);">ยังไม่มีคนไข้ส่งเข้ามาที่ห้องนี้</div>`;
+    return;
+  }
+
+  box.innerHTML = myQueue.map(v => {
+    const isSelected = v.id === activeVisitId;
+    return `
+      <div onclick="openPatientExam('${v.id}')" style="border:2px solid ${isSelected ? 'var(--primary)' : 'var(--border)'}; background:${isSelected ? 'var(--primary-light)' : '#fff'}; border-radius:12px; padding:12px; margin-bottom:10px; cursor:pointer;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+          <strong>${escapeHtml(v.patientName)}</strong>
+          <span class="badge ${v.status === 'waiting' ? 'badge-wait' : 'badge-paid'}">${v.status === 'waiting' ? 'รอตรวจ' : 'ตรวจแล้ว'}</span>
+        </div>
+        <div style="font-size:0.85rem; color:var(--muted);">HN: ${escapeHtml(v.hn)} | เวลา ${v.time} น.</div>
+        <div style="font-size:0.9rem; margin-top:4px;">อาการ: ${escapeHtml(v.symptom || '-')}</div>
+        ${v.allergy && v.allergy !== 'ไม่แพ้ยา' ? `<div style="margin-top:4px;"><span class="badge badge-allergy">⚠️ แพ้ยา: ${escapeHtml(v.allergy)}</span></div>` : ''}
+      </div>
+    `;
+  }).join('');
+}
+
+function openPatientExam(vid) {
+  const v = clinicData.visits[vid];
+  if (!v) return;
+  activeVisitId = vid;
+  renderDoctorQueue();
+
+  document.getElementById('noPatientSelectedMsg').classList.add('hidden');
+  document.getElementById('activeExamForm').classList.remove('hidden');
+
+  document.getElementById('exPatientName').innerText = `${v.patientName} (${v.hn})`;
+  document.getElementById('exPatientMeta').innerText = `อายุ: ${v.patientAge || '-'} | โรคประจำตัว: ${v.disease || 'ไม่มี'} | โทร: ${v.patientPhone || '-'}`;
+  document.getElementById('exVitalSymptom').innerText = `BP: ${v.bp || '-'} | นน.: ${v.weight || '-'} | อาการ: ${v.symptom || '-'}`;
+
+  const allergyBox = document.getElementById('exAllergyBox');
+  if (v.allergy && v.allergy !== 'ไม่แพ้ยา') {
+    allergyBox.className = 'allergy-alert';
+    allergyBox.innerText = `⚠️ ประวัติแพ้ยา: ${v.allergy}`;
+  } else {
+    allergyBox.className = 'no-allergy';
+    allergyBox.innerText = `✅ ประวัติแพ้ยา: ไม่แพ้ยา`;
+  }
+
+  // Render past visits history for doctor
+  renderDoctorPastVisits(v.patientId, v.hn, v.id);
+
+  document.getElementById('docDiagnosis').value = v.diagnosis || '';
+  document.getElementById('docPrescriptionNote').value = v.prescriptionNote || '';
+  document.getElementById('docCustomTotalFee').value = v.customTotalFee || '';
+  document.getElementById('docShowItemPrices').checked = Boolean(v.showItemPrices);
+  document.getElementById('docNextApptDate').value = v.nextApptDate || '';
+  document.getElementById('docNextApptTime').value = v.nextApptTime || '09:00';
+  document.getElementById('docNextApptReason').value = v.nextApptReason || '';
+
+  docTempRx = JSON.parse(JSON.stringify(v.prescribedMeds || []));
+  renderDocRxList();
+}
+
+function renderDoctorPastVisits(pid, hn, currentVisitId) {
+  const box = document.getElementById('docPastVisitsBox');
+  const listEl = document.getElementById('docPastVisitsList');
+  const past = Object.values(clinicData.visits || {})
+    .filter(v => v.id !== currentVisitId && (v.patientId === pid || (hn && v.hn === hn)) && v.status !== 'waiting')
+    .sort((a, b) => b.id.localeCompare(a.id));
+
+  if (past.length === 0) {
+    box.classList.add('hidden');
+    return;
+  }
+  box.classList.remove('hidden');
+  listEl.innerHTML = past.slice(0, 4).map(pv => {
+    const medsText = (pv.prescribedMeds || []).map(m => `${m.name} x${m.qty}`).join(', ') || '-';
+    return `
+      <div style="background:#fff; border:1px solid #bbdefb; padding:8px 10px; border-radius:8px; margin-bottom:6px; font-size:0.88rem;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:4px;">
+          <b>วันที่ ${formatThaiDate(pv.date)}</b>
+          ${(pv.prescribedMeds && pv.prescribedMeds.length > 0) ? `<button type="button" class="btn btn-sm btn-outline" onclick="copyPastMedsToCurrent('${pv.id}')">📋 สั่งยาซ้ำชุดเดิม</button>` : ''}
+        </div>
+        <div>BP: ${escapeHtml(pv.bp || '-')} | นน.: ${escapeHtml(pv.weight || '-')} | อาการ: ${escapeHtml(pv.symptom || '-')}</div>
+        <div>วินิจฉัย: <b>${escapeHtml(pv.diagnosis || '-')}</b></div>
+        <div style="color:#1b5e20;">ยาที่เคยสั่ง: ${escapeHtml(medsText)}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+function copyPastMedsToCurrent(pastVisitId) {
+  const pv = clinicData.visits[pastVisitId];
+  if (!pv || !pv.prescribedMeds) return;
+  docTempRx = JSON.parse(JSON.stringify(pv.prescribedMeds));
+  renderDocRxList();
+  showToast('ดึงรายการยาจากครั้งก่อนมาใส่ใบสั่งยาเรียบร้อยแล้ว');
+}
+
+function addMedToDocRx() {
+  const medId = document.getElementById('docMedSelect').value;
+  const qty = Math.max(1, Number(document.getElementById('docMedQty').value) || 1);
+  const usage = document.getElementById('docMedUsage').value.trim();
+  const m = clinicData.medicines[medId];
+  if (!m) return;
+
+  docTempRx.push({
+    medId: m.id,
+    name: m.name,
+    unit: m.unit,
+    price: Number(m.price),
+    cost: Number(m.cost || 0),
+    qty,
+    usage: usage || m.usage
+  });
+  renderDocRxList();
+}
+
+function renderDocRxList() {
+  const box = document.getElementById('docRxListContainer');
+  if (docTempRx.length === 0) {
+    box.innerHTML = `<div style="font-size:0.86rem; color:var(--muted);">ยังไม่ได้เลือกยาจากคลัง</div>`;
+    return;
+  }
+  box.innerHTML = docTempRx.map((item, idx) => `
+    <div style="background:#fff; border:1px solid #c8e6c9; padding:8px 10px; border-radius:8px; margin-bottom:6px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+      <div>
+        <b>${idx + 1}. ${escapeHtml(item.name)}</b> — จำนวน <b>${item.qty} ${escapeHtml(item.unit || 'หน่วย')}</b>
+        <div style="font-size:0.84rem; color:var(--muted);">วิธีใช้: ${escapeHtml(item.usage)}</div>
+      </div>
+      <button type="button" class="btn btn-sm btn-danger" onclick="removeDocRxItem(${idx})">ลบ</button>
+    </div>
+  `).join('');
+}
+
+function removeDocRxItem(idx) {
+  docTempRx.splice(idx, 1);
+  renderDocRxList();
+}
+
+async function submitDoctorExam() {
+  if (!activeVisitId || !clinicData.visits[activeVisitId]) return;
+  const v = clinicData.visits[activeVisitId];
+  v.diagnosis = document.getElementById('docDiagnosis').value.trim();
+  v.prescribedMeds = JSON.parse(JSON.stringify(docTempRx));
+  v.prescriptionNote = document.getElementById('docPrescriptionNote').value.trim();
+  v.customTotalFee = document.getElementById('docCustomTotalFee').value.trim();
+  v.showItemPrices = document.getElementById('docShowItemPrices').checked;
+  v.nextApptDate = document.getElementById('docNextApptDate').value;
+  v.nextApptTime = document.getElementById('docNextApptTime').value;
+  v.nextApptReason = document.getElementById('docNextApptReason').value.trim();
+  v.status = 'done';
+
+  // Auto create appointment in room calendar if doctor entered nextApptDate
+  if (v.nextApptDate) {
+    const apptId = 'appt_' + v.id;
+    clinicData.appointments[apptId] = {
+      id: apptId,
+      date: v.nextApptDate,
+      time: v.nextApptTime || '09:00',
+      patientName: `${v.patientName} (${v.hn})`,
+      phone: v.patientPhone || '',
+      roomId: v.roomId,
+      roomName: v.roomName,
+      reason: v.nextApptReason || 'นัดตรวจติดตามอาการ'
+    };
+  }
+
+  await pushToCloud();
+  showToast(`✅ บันทึกผลตรวจของ "${v.patientName}" และส่งกลับเคาน์เตอร์เรียบร้อย!`);
+  activeVisitId = null;
+  document.getElementById('activeExamForm').classList.add('hidden');
+  document.getElementById('noPatientSelectedMsg').classList.remove('hidden');
+  renderDoctorQueue();
+}
+
+// ==================== APPOINTMENTS CALENDAR (COUNTER & DOCTOR) ====================
+function buildCalendarGridHtml(year, month, apptsList, selectedDate, onClickFnName) {
+  const dayNames = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
+  let html = dayNames.map(d => `<div class="cal-day-name">${d}</div>`).join('');
+
+  const firstDay = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+  for (let i = 0; i < firstDay; i++) {
+    html += `<div class="cal-cell empty"></div>`;
+  }
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const dayAppts = apptsList.filter(a => a.date === iso);
+    const hasAppt = dayAppts.length > 0;
+    const isToday = iso === TODAY_STR;
+    const isSel = iso === selectedDate;
+    html += `
+      <div class="cal-cell ${hasAppt ? 'has-appt' : ''} ${isToday ? 'today' : ''} ${isSel ? 'selected' : ''}" onclick="${onClickFnName}('${iso}')">
+        <div class="cal-num">${d}</div>
+        ${hasAppt ? `<div class="cal-dot-count">${dayAppts.length} นัด</div>` : ''}
+      </div>
+    `;
+  }
+  return html;
+}
+
+function changeCalMonth(delta) {
+  counterCalMonth += delta;
+  if (counterCalMonth < 0) { counterCalMonth = 11; counterCalYear--; }
+  if (counterCalMonth > 11) { counterCalMonth = 0; counterCalYear++; }
+  renderCounterCalendar();
+}
+
+function renderCounterCalendar() {
+  document.getElementById('counterCalMonthTitle').innerText = `${THAI_MONTHS[counterCalMonth]} ${counterCalYear + 543}`;
+  const roomFilter = document.getElementById('counterApptRoomFilter').value;
+  let appts = Object.values(clinicData.appointments || {});
+  if (roomFilter && roomFilter !== 'ALL') {
+    appts = appts.filter(a => a.roomId === roomFilter);
+  }
+  document.getElementById('counterCalGrid').innerHTML = buildCalendarGridHtml(counterCalYear, counterCalMonth, appts, selectedCounterApptDate, 'selectCounterApptDay');
+  selectCounterApptDay(selectedCounterApptDate);
+}
+
+function selectCounterApptDay(isoDate) {
+  selectedCounterApptDate = isoDate;
+  document.getElementById('selectedApptDateLabel').innerText = formatThaiDate(isoDate);
+  document.getElementById('newApptDate').value = isoDate;
+
+  const roomFilter = document.getElementById('counterApptRoomFilter').value;
+  let dayAppts = Object.values(clinicData.appointments || {}).filter(a => a.date === isoDate);
+  if (roomFilter && roomFilter !== 'ALL') dayAppts = dayAppts.filter(a => a.roomId === roomFilter);
+  dayAppts.sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+
+  const box = document.getElementById('counterApptDayList');
+  if (dayAppts.length === 0) {
+    box.innerHTML = `<div style="color:var(--muted); font-size:0.9rem; padding:10px;">ไม่มีรายการนัดหมายในวันนี้</div>`;
+  } else {
+    box.innerHTML = dayAppts.map(a => `
+      <div style="border:1px solid var(--border); padding:10px; border-radius:10px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <div>
+          <b>เวลา ${escapeHtml(a.time || '-')} น.</b> — <b>${escapeHtml(a.patientName)}</b>
+          <div style="font-size:0.86rem; color:var(--muted);">แพทย์/ห้อง: ${escapeHtml(a.roomName)} | โทร: ${escapeHtml(a.phone || '-')}</div>
+          <div style="font-size:0.86rem; color:var(--primary-dark);">สาเหตุ: ${escapeHtml(a.reason || '-')}</div>
+        </div>
+        <button class="btn btn-sm btn-danger" onclick="deleteAppointment('${a.id}')">ยกเลิกนัด</button>
+      </div>
+    `).join('');
+  }
+}
+
+async function addCounterAppointment() {
+  const date = document.getElementById('newApptDate').value;
+  const patientName = document.getElementById('newApptPatient').value.trim();
+  const roomId = document.getElementById('newApptRoom').value;
+  if (!date || !patientName || !roomId) return showToast('กรุณากรอกวันที่ ชื่อคนไข้ และเลือกแพทย์ที่นัดครับ', true);
+
+  const id = 'appt_' + Date.now();
+  clinicData.appointments[id] = {
+    id,
+    date,
+    time: document.getElementById('newApptTime').value || '09:00',
+    patientName,
+    phone: document.getElementById('newApptPhone').value.trim(),
+    roomId,
+    roomName: clinicData.rooms[roomId]?.name || roomId,
+    reason: document.getElementById('newApptReason').value.trim()
+  };
+
+  document.getElementById('newApptPatient').value = '';
+  document.getElementById('newApptPhone').value = '';
+  document.getElementById('newApptReason').value = '';
+
+  await pushToCloud();
+  renderCounterCalendar();
+  showToast('บันทึกนัดหมายลงปฏิทินเรียบร้อยแล้ว');
+}
+
+function deleteAppointment(id) {
+  showConfirm('ต้องการยกเลิกนัดหมายนี้ใช่หรือไม่?', async (ok) => {
+    if (!ok) return;
+    delete clinicData.appointments[id];
+    await pushToCloud();
+    renderCounterCalendar();
+    showToast('ยกเลิกนัดหมายเรียบร้อยแล้ว');
+  });
+}
+
+// Doctor Room Calendar
+function changeDocCalMonth(delta) {
+  docCalMonth += delta;
+  if (docCalMonth < 0) { docCalMonth = 11; docCalYear--; }
+  if (docCalMonth > 11) { docCalMonth = 0; docCalYear++; }
+  renderDocCalendar();
+}
+
+function renderDocCalendar() {
+  document.getElementById('docCalMonthTitle').innerText = `${THAI_MONTHS[docCalMonth]} ${docCalYear + 543}`;
+  const myAppts = Object.values(clinicData.appointments || {}).filter(a => a.roomId === CURRENT_ROLE);
+  document.getElementById('docCalGrid').innerHTML = buildCalendarGridHtml(docCalYear, docCalMonth, myAppts, selectedDocApptDate, 'selectDocApptDay');
+  selectDocApptDay(selectedDocApptDate);
+}
+
+function selectDocApptDay(isoDate) {
+  selectedDocApptDate = isoDate;
+  document.getElementById('docSelectedApptDateLabel').innerText = formatThaiDate(isoDate);
+  const myDayAppts = Object.values(clinicData.appointments || {})
+    .filter(a => a.roomId === CURRENT_ROLE && a.date === isoDate)
+    .sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+
+  const box = document.getElementById('docApptDayList');
+  if (myDayAppts.length === 0) {
+    box.innerHTML = `<div style="color:var(--muted); padding:16px;">ไม่มีคิวนัดหมายของห้องนี้ในวันที่เลือก</div>`;
+    return;
+  }
+  box.innerHTML = myDayAppts.map(a => `
+    <div style="border:1.5px solid #a5d6a7; background:#f4fbf4; padding:12px; border-radius:10px; margin-bottom:8px;">
+      <div style="font-weight:700; font-size:1rem;">⏰ เวลา ${escapeHtml(a.time)} น. — ${escapeHtml(a.patientName)}</div>
+      <div style="font-size:0.9rem; color:var(--muted);">โทร: ${escapeHtml(a.phone || '-')} | สาเหตุ: ${escapeHtml(a.reason || '-')}</div>
+    </div>
+  `).join('');
+}
+
+// ==================== MEDICINE STOCK & STANDARD FEES ====================
+async function saveMedicineItem() {
+  const name = document.getElementById('medNameInput').value.trim();
+  const price = Number(document.getElementById('medPriceInput').value);
+  const cost = Number(document.getElementById('medCostInput').value) || 0;
+  const stock = Number(document.getElementById('medStockInput').value);
+  if (!name || isNaN(price) || isNaN(stock)) return showToast('กรุณากรอกชื่อยา ราคาขาย และจำนวนคงเหลือครับ', true);
+
+  const existing = Object.values(clinicData.medicines || {}).find(m => m.name.toLowerCase() === name.toLowerCase());
+  const id = existing ? existing.id : 'med_' + Date.now();
+  clinicData.medicines[id] = {
+    id,
+    name,
+    usage: document.getElementById('medUsageInput').value.trim() || 'รับประทานตามแพทย์สั่ง',
+    price,
+    cost,
+    stock,
+    unit: document.getElementById('medUnitInput').value.trim() || 'เม็ด'
+  };
+
+  ['medNameInput', 'medUsageInput', 'medPriceInput', 'medCostInput', 'medStockInput'].forEach(i => document.getElementById(i).value = '');
+  await pushToCloud();
+  renderStockTable();
+  showToast(`บันทึกข้อมูลยา "${name}" เรียบร้อยแล้ว`);
+}
+
+function renderStockTable() {
+  const tbody = document.getElementById('medicineStockTbody');
+  if (!tbody) return;
+  tbody.innerHTML = Object.values(clinicData.medicines || {}).map(m => {
+    const isLow = Number(m.stock) <= 20;
+    return `
+      <tr>
+        <td><b>${escapeHtml(m.name)}</b></td>
+        <td style="font-size:0.86rem;">${escapeHtml(m.usage)}</td>
+        <td>${Number(m.price).toLocaleString()} บ./${escapeHtml(m.unit)}</td>
+        <td>${isLow ? `<span class="badge badge-low">⚠️ ${m.stock} ${escapeHtml(m.unit)}</span>` : `<b>${m.stock}</b> ${escapeHtml(m.unit)}`}</td>
+        <td>
+          <button class="btn btn-sm btn-outline" onclick="quickAddStock('${m.id}', 50)">+50</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteMedicine('${m.id}')">ลบ</button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+async function quickAddStock(medId, addQty) {
+  if (!clinicData.medicines[medId]) return;
+  clinicData.medicines[medId].stock = Number(clinicData.medicines[medId].stock) + addQty;
+  await pushToCloud();
+  renderStockTable();
+  showToast(`เติมสต๊อก ${clinicData.medicines[medId].name} +${addQty} เรียบร้อย`);
+}
+
+function deleteMedicine(medId) {
+  showConfirm('ต้องการลบรายการยานี้ออกจากคลังใช่หรือไม่?', async (ok) => {
+    if (!ok) return;
+    delete clinicData.medicines[medId];
+    await pushToCloud();
+    renderStockTable();
+    showToast('ลบรายการยาเรียบร้อยแล้ว');
+  });
+}
+
+async function addStandardFee() {
+  const name = document.getElementById('stdFeeName').value.trim();
+  const price = Number(document.getElementById('stdFeePrice').value);
+  if (!name || isNaN(price)) return showToast('กรุณาระบุชื่อและราคาค่าบริการครับ', true);
+  const id = 'fee_' + Date.now();
+  clinicData.standardFees[id] = { id, name, price };
+  document.getElementById('stdFeeName').value = '';
+  document.getElementById('stdFeePrice').value = '';
+  await pushToCloud();
+  renderStandardFees();
+  showToast('เพิ่มค่าบริการมาตรฐานเรียบร้อยแล้ว');
+}
+
+function renderStandardFees() {
+  const box = document.getElementById('standardFeesList');
+  if (!box) return;
+  box.innerHTML = Object.values(clinicData.standardFees || {}).map(f => `
+    <div style="background:#fffaf5; border:1px solid var(--border); padding:8px 12px; border-radius:10px; display:flex; align-items:center; gap:8px;">
+      <span><b>${escapeHtml(f.name)}</b> : ${Number(f.price).toLocaleString()} บาท</span>
+      <button class="btn btn-sm btn-danger" style="padding:2px 8px; min-height:26px;" onclick="deleteStandardFee('${f.id}')">×</button>
+    </div>
+  `).join('');
+}
+
+async function deleteStandardFee(fid) {
+  delete clinicData.standardFees[fid];
+  await pushToCloud();
+  renderStandardFees();
+}
+
+// ==================== OWNER LOCK, ACCOUNTING, PROFIT & MONTHLY CHART ====================
+function unlockOwnerSection() {
+  const pin = document.getElementById('ownerPinInput').value.trim();
+  if (pin === (clinicData.ownerPin || 'OWNER888')) {
+    ownerUnlocked = true;
+    document.getElementById('ownerPinInput').value = '';
+    document.getElementById('ownerLockGate').classList.add('hidden');
+    document.getElementById('ownerFinancialSection').classList.remove('hidden');
+    populateAccYearSelect();
+    renderAccountingAndChart();
+    showToast('ปลดล็อกหน้าสรุปกำไรเจ้าของคลินิกแล้ว');
+  } else {
+    showToast('รหัสผ่านเจ้าของคลินิกไม่ถูกต้องครับ', true);
+  }
+}
+
+function lockOwnerSection() {
+  ownerUnlocked = false;
+  const gate = document.getElementById('ownerLockGate');
+  const sec = document.getElementById('ownerFinancialSection');
+  if (gate) gate.classList.remove('hidden');
+  if (sec) sec.classList.add('hidden');
+}
+
+function openChangeOwnerPinModal() {
+  document.getElementById('newOwnerPinInput').value = '';
+  document.getElementById('confirmOwnerPinInput').value = '';
+  document.getElementById('changeOwnerPinModal').classList.remove('hidden');
+}
+
+function closeChangeOwnerPinModal() {
+  document.getElementById('changeOwnerPinModal').classList.add('hidden');
+}
+
+async function saveNewOwnerPin() {
+  const p1 = document.getElementById('newOwnerPinInput').value.trim();
+  const p2 = document.getElementById('confirmOwnerPinInput').value.trim();
+  if (!p1 || p1.length < 4) return showToast('กรุณาตั้งรหัสผ่านอย่างน้อย 4 ตัวอักษรครับ', true);
+  if (p1 !== p2) return showToast('รหัสผ่านทั้ง 2 ช่องไม่ตรงกันครับ', true);
+  clinicData.ownerPin = p1;
+  await pushToCloud();
+  closeChangeOwnerPinModal();
+  showToast('เปลี่ยนรหัสผ่านเจ้าของคลินิกเรียบร้อยแล้ว');
+}
+
+function populateAccYearSelect() {
+  const sel = document.getElementById('accYearSelect');
+  if (!sel) return;
+  const curYear = new Date().getFullYear();
+  const years = new Set([curYear, curYear - 1, curYear - 2]);
+  Object.values(clinicData.bills || {}).forEach(b => {
+    if (b.date) years.add(Number(b.date.split('-')[0]));
+  });
+  const sorted = Array.from(years).sort((a, b) => b - a);
+  const prev = sel.value || String(curYear);
+  sel.innerHTML = sorted.map(y => `<option value="${y}">${y + 543}</option>`).join('');
+  sel.value = prev;
+}
+
+function renderAccountingAndChart() {
+  if (!ownerUnlocked) return;
+  const filterDate = document.getElementById('accFilterDate').value || TODAY_STR;
+  const selectedYear = Number(document.getElementById('accYearSelect').value) || new Date().getFullYear();
+
+  document.getElementById('accTodayDate').innerText = formatThaiDate(filterDate);
+  document.getElementById('accYearLabel').innerText = String(selectedYear + 543);
+
+  const normalBills = Object.values(clinicData.bills || {}).filter(b => b.status !== 'void');
+  const dayBills = normalBills.filter(b => b.date === filterDate);
+
+  const dayRev = dayBills.reduce((s, b) => s + Number(b.netTotal || 0), 0);
+  const dayCost = dayBills.reduce((s, b) => s + Number(b.totalCost || 0), 0);
+  const dayProfit = dayRev - dayCost;
+
+  document.getElementById('accTodayRev').innerText = dayRev.toLocaleString();
+  document.getElementById('accTodayCost').innerText = dayCost.toLocaleString();
+  document.getElementById('accTodayProfit').innerText = dayProfit.toLocaleString();
+
+  // Year summary & 12-month chart
+  const yearBills = normalBills.filter(b => b.date && b.date.startsWith(String(selectedYear)));
+  const yearRev = yearBills.reduce((s, b) => s + Number(b.netTotal || 0), 0);
+  const yearCost = yearBills.reduce((s, b) => s + Number(b.totalCost || 0), 0);
+  const yearProfit = yearRev - yearCost;
+
+  document.getElementById('accYearRev').innerText = yearRev.toLocaleString();
+  document.getElementById('accYearCost').innerText = yearCost.toLocaleString();
+  document.getElementById('accYearProfit').innerText = yearProfit.toLocaleString();
+  document.getElementById('accYearBillCount').innerText = yearBills.length.toLocaleString();
+
+  const monthlyStats = Array.from({ length: 12 }, () => ({ rev: 0, cost: 0, profit: 0 }));
+  yearBills.forEach(b => {
+    const mIdx = Number(b.date.split('-')[1]) - 1;
+    if (mIdx >= 0 && mIdx < 12) {
+      monthlyStats[mIdx].rev += Number(b.netTotal || 0);
+      monthlyStats[mIdx].cost += Number(b.totalCost || 0);
+      monthlyStats[mIdx].profit += (Number(b.netTotal || 0) - Number(b.totalCost || 0));
+    }
+  });
+
+  const maxVal = Math.max(1000, ...monthlyStats.map(m => m.rev));
+  document.getElementById('monthlyProfitChart').innerHTML = monthlyStats.map((m, i) => {
+    const hRev = Math.round((m.rev / maxVal) * 150);
+    const hCost = Math.round((m.cost / maxVal) * 150);
+    const hProf = Math.max(0, Math.round((m.profit / maxVal) * 150));
+    return `
+      <div class="chart-col" title="${THAI_MONTHS[i]}: รายรับ ${m.rev.toLocaleString()} | ต้นทุน ${m.cost.toLocaleString()} | กำไร ${m.profit.toLocaleString()}">
+        <div style="font-size:0.72rem; font-weight:700; color:var(--accent); margin-bottom:2px;">${m.profit > 0 ? m.profit.toLocaleString() : ''}</div>
+        <div class="chart-bars">
+          <div class="bar-rev" style="height:${hRev}px;"></div>
+          <div class="bar-cost" style="height:${hCost}px;"></div>
+          <div class="bar-profit" style="height:${hProf}px;"></div>
+        </div>
+        <div style="font-size:0.78rem; font-weight:700; margin-top:4px; color:var(--muted);">${THAI_MONTHS_SHORT[i]}</div>
+      </div>
+    `;
+  }).join('');
+
+  // Bills Table for filterDate
+  const allDayBills = Object.values(clinicData.bills || {}).filter(b => b.date === filterDate).sort((a, b) => b.id.localeCompare(a.id));
+  const tbody = document.getElementById('accBillsTbody');
+  if (allDayBills.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:var(--muted); padding:20px;">ไม่มีรายการบิลในวันที่เลือก</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = allDayBills.map(b => {
+    const isVoid = b.status === 'void';
+    const bProfit = Number(b.netTotal || 0) - Number(b.totalCost || 0);
+    return `
+      <tr style="${isVoid ? 'opacity:0.5; text-decoration:line-through;' : ''}">
+        <td><b>${escapeHtml(b.id)}</b></td>
+        <td>${b.time} น.</td>
+        <td>${escapeHtml(b.patientName)} (${escapeHtml(b.hn)})</td>
+        <td style="font-weight:700; color:var(--blue);">${Number(b.netTotal).toLocaleString()} บ.</td>
+        <td style="color:var(--warn);">${Number(b.totalCost || 0).toLocaleString()} บ.</td>
+        <td style="font-weight:700; color:var(--accent);">${bProfit.toLocaleString()} บ.</td>
+        <td>${escapeHtml(b.payMethod)}</td>
+        <td>
+          ${!isVoid ? `
+            <button class="btn btn-sm btn-outline" onclick="printClinicReceipt58mm('${b.id}')">🖨️ ใบเสร็จ</button>
+            <button class="btn btn-sm btn-danger" onclick="voidBill('${b.id}')">ยกเลิกบิล</button>
+          ` : '<span class="badge badge-allergy">ยกเลิกแล้ว</span>'}
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function voidBill(billId) {
+  showConfirm('ต้องการยกเลิกบิลนี้และคืนสต๊อกยาใช่หรือไม่?', async (ok) => {
+    if (!ok) return;
+    const b = clinicData.bills[billId];
+    if (!b) return;
+    b.status = 'void';
+    (b.items || []).forEach(it => {
+      if (it.type === 'med' && it.medId && clinicData.medicines[it.medId]) {
+        clinicData.medicines[it.medId].stock = Number(clinicData.medicines[it.medId].stock) + Number(it.qty);
+      }
+    });
+    await pushToCloud();
+    renderAccountingAndChart();
+    showToast(`ยกเลิกบิล ${billId} และคืนสต๊อกยาเรียบร้อยแล้ว`);
+  });
+}
+
+// ==================== 3-WAY PRINTING SYSTEM (58MM THERMAL) ====================
+function printClinicReceipt58mm(billId) {
+  const b = clinicData.bills[billId];
+  if (!b) return;
+  const showPrices = Boolean(b.showItemPrices);
+  const itemsHtml = (b.items || []).map(it => {
+    const lineTotal = it.isFree ? '0 (รวมในแพ็กเกจ)' : `${it.qty * it.price}`;
+    return `
+      <div style="display:flex; justify-content:space-between; margin-bottom:2px;">
+        <span style="flex:1; padding-right:4px;">${escapeHtml(it.name)} x${it.qty}</span>
+        ${showPrices ? `<span>${lineTotal}</span>` : ''}
+      </div>
+    `;
+  }).join('');
+
+  document.getElementById('printSection').innerHTML = `
+    <div style="text-align:center; font-weight:bold; font-size:15px;">คลินิกสูตินรีเวชแพทย์รักชาย</div>
+    <div style="text-align:center; font-size:12px;">ใบเสร็จรับเงิน / ใบสำคัญรับ</div>
+    <div style="text-align:center; font-size:11px; border-bottom:1px dashed #000; padding-bottom:4px; margin-bottom:5px;">
+      เลขที่บิล: ${escapeHtml(b.id)} | ${formatThaiDate(b.date)} ${b.time} น.
+    </div>
+    <div><b>คนไข้:</b> ${escapeHtml(b.patientName)} (${escapeHtml(b.hn)})</div>
+    <div><b>แพทย์:</b> ${escapeHtml(b.roomName)}</div>
+    <div style="border-top:1px dashed #000; margin:5px 0; padding-top:4px;">
+      ${itemsHtml}
+    </div>
+    <div style="border-top:1px dashed #000; padding-top:4px;">
+      ${showPrices ? `<div style="display:flex; justify-content:space-between;"><span>รวม:</span><span>${b.subTotal} บาท</span></div>` : ''}
+      ${showPrices && b.discount > 0 ? `<div style="display:flex; justify-content:space-between;"><span>ส่วนลด:</span><span>-${b.discount} บาท</span></div>` : ''}
+      <div style="display:flex; justify-content:space-between; font-weight:bold; font-size:15px; margin-top:2px;">
+        <span>ยอดชำระสุทธิ:</span><span>${b.netTotal} บาท</span>
+      </div>
+      <div style="font-size:12px; margin-top:2px;">ชำระโดย: ${escapeHtml(b.payMethod)}</div>
+      ${b.note ? `<div style="font-size:11px;">หมายเหตุ: ${escapeHtml(b.note)}</div>` : ''}
+    </div>
+    <div style="text-align:center; margin-top:10px; font-size:11px;">ขอบคุณที่ใช้บริการ</div>
+  `;
+  window.print();
+}
+
+function printPatientSummary58mm(billId) {
+  const b = clinicData.bills[billId];
+  if (!b) return;
+  const showPrices = Boolean(b.showItemPrices);
+  const itemsHtml = (b.items || []).map(it => {
+    const lineTotal = it.isFree ? 'รวมในค่ารักษา' : `${it.qty * it.price} บ.`;
+    return `<div>- ${escapeHtml(it.name)} (x${it.qty})${showPrices ? ` : ${lineTotal}` : ''}</div>`;
+  }).join('');
+
+  document.getElementById('printSection').innerHTML = `
+    <div style="text-align:center; font-weight:bold; font-size:15px;">คลินิกสูตินรีเวชแพทย์รักชาย</div>
+    <div style="text-align:center; font-size:12px; border-bottom:1px dashed #000; padding-bottom:4px; margin-bottom:5px;">
+      ใบสรุปรายการรักษา & บัตรนัด
+    </div>
+    <div><b>วันที่ตรวจ:</b> ${formatThaiDate(b.date)}</div>
+    <div><b>คนไข้:</b> ${escapeHtml(b.patientName)} (${escapeHtml(b.hn)})</div>
+    <div><b>แพทย์:</b> ${escapeHtml(b.roomName)}</div>
+    <div style="border-top:1px dashed #000; margin:5px 0; padding-top:4px;">
+      <b>รายการยาและบริการ:</b>
+      ${itemsHtml}
+    </div>
+    <div style="border-top:1px dashed #000; padding-top:4px; font-weight:bold;">
+      ยอดชำระสุทธิ: ${b.netTotal} บาท (${escapeHtml(b.payMethod)})
+    </div>
+    ${b.nextApptDate ? `
+      <div style="border:1.5px solid #000; padding:6px; margin-top:8px; text-align:center;">
+        <div style="font-weight:bold; font-size:14px;">📅 นัดตรวจครั้งถัดไป</div>
+        <div style="font-size:14px; font-weight:bold; margin-top:2px;">วันที่ ${formatThaiDate(b.nextApptDate)}</div>
+        <div>เวลา ${escapeHtml(b.nextApptTime || '09:00')} น.</div>
+        <div style="font-size:12px;">(${escapeHtml(b.nextApptReason || 'ติดตามอาการ')})</div>
+      </div>
+    ` : ''}
+    <div style="text-align:center; margin-top:10px; font-size:11px;">ขอให้สุขภาพแข็งแรงครับ</div>
+  `;
+  window.print();
+}
+
+function printDrugStickers58mm(billId) {
+  const b = clinicData.bills[billId];
+  if (!b) return;
+  const meds = (b.items || []).filter(it => it.type === 'med');
+  if (meds.length === 0) return showToast('บิลนี้ไม่มีรายการยาสำหรับพิมพ์สติกเกอร์ครับ', true);
+
+  document.getElementById('printSection').innerHTML = meds.map((m, idx) => `
+    <div class="sticker-label">
+      <div style="font-weight:bold; font-size:13px; border-bottom:1px solid #000; padding-bottom:2px;">
+        คลินิกสูตินรีเวชแพทย์รักชาย (${idx + 1}/${meds.length})
+      </div>
+      <div style="font-size:12px; margin-top:2px;"><b>ชื่อ:</b> ${escapeHtml(b.patientName)} | ${formatThaiDate(b.date)}</div>
+      <div style="font-size:14px; font-weight:bold; margin-top:4px;">💊 ${escapeHtml(m.name)} (จำนวน ${m.qty})</div>
+      <div style="font-size:13px; margin-top:3px; line-height:1.35;"><b>วิธีใช้:</b> ${escapeHtml(m.usage || 'รับประทานตามแพทย์สั่ง')}</div>
+    </div>
+  `).join('');
+  window.print();
+}
+
+// ==================== EXCEL EXPORT, BACKUP & FACTORY RESET ====================
+function downloadCsv(filename, rows) {
+  const csvContent = '\uFEFF' + rows.map(r => r.map(cell => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = filename;
+  link.click();
+  showToast(`ดาวน์โหลด ${filename} เรียบร้อยแล้ว`);
+}
+
+function exportPatientsExcel() {
+  const rows = [['HN', 'ชื่อ-นามสกุล', 'เบอร์โทร', 'อายุ/วันเกิด', 'เลขบัตรประชาชน', 'ที่อยู่', 'โรคประจำตัว', 'ประวัติแพ้ยา']];
+  Object.values(clinicData.patients || {}).forEach(p => {
+    rows.push([p.hn, p.name, p.phone, p.age, p.cid, p.address, p.disease, p.allergy]);
+  });
+  downloadCsv(`OPD_Patients_Rakchai_${TODAY_STR}.csv`, rows);
+}
+
+function exportVisitsExcel() {
+  const rows = [['วันที่ตรวจ', 'เวลา', 'HN', 'ชื่อคนไข้', 'แพ้ยา', 'อาการ', 'BP/น้ำหนัก', 'ห้องตรวจ', 'วินิจฉัย', 'รายการยาที่สั่ง', 'นัดครั้งถัดไป', 'สถานะ']];
+  Object.values(clinicData.visits || {}).forEach(v => {
+    const medsText = (v.prescribedMeds || []).map(m => `${m.name} x${m.qty}`).join('; ');
+    rows.push([v.date, v.time, v.hn, v.patientName, v.allergy, v.symptom, `${v.bp} / ${v.weight}`, v.roomName, v.diagnosis, medsText, v.nextApptDate ? `${v.nextApptDate} ${v.nextApptTime}` : '', v.status]);
+  });
+  downloadCsv(`Visits_Rx_Rakchai_${TODAY_STR}.csv`, rows);
+}
+
+function exportBillsExcel() {
+  if (!ownerUnlocked) return showToast('กรุณาปลดล็อกรหัสผ่านเจ้าของคลินิกก่อนส่งออกบัญชีครับ', true);
+  const rows = [['เลขที่บิล', 'วันที่', 'เวลา', 'HN', 'ชื่อคนไข้', 'แพทย์/ห้องตรวจ', 'รายการ', 'รวมก่อนลด', 'ส่วนลด', 'รายรับสุทธิ(บาท)', 'ต้นทุนยา(บาท)', 'กำไรสุทธิ(บาท)', 'ช่องทางชำระ', 'สถานะ']];
+  Object.values(clinicData.bills || {}).forEach(b => {
+    const itemStr = (b.items || []).map(i => `${i.name} x${i.qty}`).join('; ');
+    const profit = Number(b.netTotal || 0) - Number(b.totalCost || 0);
+    rows.push([b.id, b.date, b.time, b.hn, b.patientName, b.roomName, itemStr, b.subTotal, b.discount, b.netTotal, b.totalCost || 0, profit, b.payMethod, b.status === 'void' ? 'ยกเลิก' : 'ปกติ']);
+  });
+  downloadCsv(`Clinic_Profit_Bills_Rakchai_${TODAY_STR}.csv`, rows);
+}
+
+function exportJsonBackup() {
+  const blob = new Blob([JSON.stringify(clinicData, null, 2)], { type: 'application/json' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = `Rakchai_Full_Backup_${TODAY_STR}.json`;
+  link.click();
+  showToast('บันทึกไฟล์สำรองข้อมูลทั้งระบบ (.json) เรียบร้อยแล้ว');
+}
+
+function importJsonBackup(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async (e) => {
+    try {
+      const parsed = JSON.parse(e.target.result);
+      if (parsed && (parsed.patients || parsed.medicines)) {
+        clinicData = parsed;
+        ensureDataStructure();
+        await pushToCloud();
+        refreshCurrentScreen();
+        showToast('กู้คืนข้อมูลจากไฟล์สำรองเรียบร้อยแล้ว!');
+      } else {
+        showToast('รูปแบบไฟล์ไม่ถูกต้อง', true);
+      }
+    } catch (err) {
+      showToast('ไม่สามารถอ่านไฟล์สำรองได้', true);
+    }
+  };
+  reader.readAsText(file);
+}
+
+function openFactoryResetModal() {
+  document.getElementById('resetConfirmPassInput').value = '';
+  document.getElementById('factoryResetModal').classList.remove('hidden');
+}
+
+function closeFactoryResetModal() {
+  document.getElementById('factoryResetModal').classList.add('hidden');
+}
+
+async function executeFactoryReset() {
+  const pass = document.getElementById('resetConfirmPassInput').value.trim();
+  if (pass !== 'KRAMPUS') {
+    return showToast('รหัสยืนยันไม่ถูกต้อง! ไม่สามารถล้างข้อมูลได้', true);
+  }
+  const keepRooms = clinicData.rooms || { 'room_1': { id: 'room_1', name: 'ห้องตรวจ 1 - นพ.รักชาย' } };
+  const keepMeds = clinicData.medicines || {};
+  const keepFees = clinicData.standardFees || {};
+  const keepOwnerPin = clinicData.ownerPin || 'OWNER888';
+
+  clinicData = {
+    ownerPin: keepOwnerPin,
+    rooms: keepRooms,
+    medicines: keepMeds,
+    standardFees: keepFees,
+    patients: {},
+    visits: {},
+    bills: {},
+    appointments: {}
+  };
+  await pushToCloud();
+  closeFactoryResetModal();
+  refreshCurrentScreen();
+  showToast('🗑️ ล้างประวัติคนไข้ คิวตรวจ บิล และนัดหมายทั้งหมดเรียบร้อยแล้ว');
+}
+
+// ==================== SETUP MODAL & UTILS ====================
+function openSetupModal() { document.getElementById('setupModal').classList.remove('hidden'); }
+function closeSetupModal() { document.getElementById('setupModal').classList.add('hidden'); }
+
+async function saveFirebaseConfig() {
+  DB_URL = document.getElementById('firebaseUrlInput').value.trim();
+  localStorage.setItem('rakchai_fb_url', DB_URL);
+  lastCloudEtag = '';
+  closeSetupModal();
+  if (ROOM_KEY) await pullFromCloud();
+  showToast('บันทึกการตั้งค่า Cloud เรียบร้อยแล้ว');
+}
+
+function escapeHtml(str) {
+  return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+}
+
+function formatThaiDate(isoDate) {
+  if (!isoDate) return '';
+  const [y, m, d] = isoDate.split('-');
+  return `${d}/${m}/${Number(y) + 543}`;
+}
+
+function capitalize(s) {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+</script>
+</body>
+</html>
